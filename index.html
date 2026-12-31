@@ -327,6 +327,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
 #menuScreen{background:linear-gradient(100deg,rgba(2,8,14,.985) 0%,rgba(3,14,24,.96) 46%,rgba(3,14,24,.88) 78%,rgba(70,5,17,.82)),
   radial-gradient(800px 500px at 84% 26%,rgba(232,38,61,.30),transparent 62%)}
+#menuScreen.panelOpen .menuInner{display:none}
 .menuInner{position:relative;z-index:2;height:100%;display:grid;grid-template-columns:minmax(340px,560px) 1fr;
   gap:clamp(20px,4vw,64px);padding:clamp(20px,4.5vw,58px);
   padding-bottom:calc(clamp(20px,4vh,44px) + var(--safe-b));overflow:auto}
@@ -799,7 +800,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
           <nav class="mainNav" aria-label="Game menu">
             <button class="navBtn primary" id="newGameBtn" type="button"><span data-i18n="newGame">Nová hra</span><small data-i18n="newGameSub">Začni ako larva v jazierku</small></button>
             <button class="navBtn" id="continueBtn" type="button" disabled><span data-i18n="continue">Pokračovať</span><small id="continueSub">Zatiaľ žiadna rozohraná hra</small></button>
-            <button class="navBtn" id="levelsBtn" type="button"><span data-i18n="levels">Levely</span><small data-i18n="levelsSub">5 odlišných fáz života</small></button>
+            <button class="navBtn" id="levelsBtn" type="button"><span data-i18n="levels">Levely</span><small data-i18n="levelsSub">Odomykajú sa po poradí</small></button>
             <button class="navBtn" id="settingsBtn" type="button"><span data-i18n="settings">Nastavenia</span><small data-i18n="settingsSub">Jazyk, zvuk, obtiažnosť a kvalita</small></button>
             <button class="navBtn" id="helpBtn" type="button"><span data-i18n="how">Ako hrať</span><small data-i18n="howSub">Ovládanie a biológia cicania</small></button>
           </nav>
@@ -841,7 +842,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <div class="panel" id="levelsPanel" hidden>
         <div class="panelBox">
           <h2 data-i18n="levelsTitle">Levely života</h2>
-          <p class="lead" data-i18n="levelsLead">Každý level má iné prostredie, cieľ aj mechaniku. Môžeš si vybrať ktorýkoľvek.</p>
+          <p class="lead" data-i18n="levelsLead">Príbeh ide pekne od začiatku. Ďalší level sa odomkne, až keď dokončíš predchádzajúci.</p>
           <div class="levelGrid" id="levelGrid"></div>
           <div class="panelBtns"><button class="btn" data-close-panel type="button" data-i18n="back">Späť</button></div>
         </div>
@@ -1282,16 +1283,22 @@ function persistLang(){storeSet('six-stylets-lang-v1',{lang:lang})}
 function loadPersisted(){
   var s=storeGet('six-stylets-save-v1');
   if(s&&s.v===1){
-    save.unlocked=clamp(Math.round(s.unlocked)||1,1,MAX_PLAYABLE);
     save.completed=Array.isArray(s.completed)?s.completed.filter(function(n){return n>=1&&n<=MAX_PLAYABLE}):[];
-    save.checkpoint=(s.checkpoint&&s.checkpoint.level>=1&&s.checkpoint.level<=MAX_PLAYABLE)?s.checkpoint:null;
     save.score=+s.score||0;save.best=+s.best||0;save.deaths=+s.deaths||0;
     save.bites=+s.bites||0;save.dodges=+s.dodges||0;
-    save.finished=!!s.finished;save.parentsFireflies=!!s.parentsFireflies;
-    /* odomknutie sa odvodzuje z dokončených levelov, neverí sa slepo */
-    var hi=save.completed.length?Math.max.apply(null,save.completed):0;
-    save.unlocked=clamp(Math.max(save.unlocked,Math.min(hi+1,MAX_PLAYABLE)),1,MAX_PLAYABLE);
-    if(save.finished)save.unlocked=MAX_PLAYABLE;
+    save.parentsFireflies=!!s.parentsFireflies;
+    /* Sekvenčné odomykanie: uloženému unlocked/finished sa neverí.
+       Odomknutý je len level po súvisle dokončených od začiatku,
+       takže staré uloženie z voľného výberu levelov nikoho
+       nepreskočí dopredu – každý musí začať od Levelu 1. */
+    var seq=0;
+    while(seq<MAX_PLAYABLE&&save.completed.indexOf(seq+1)>=0)seq++;
+    /* dokončenie mimo poradia (napr. len Level 3 z voľného výberu) neplatí */
+    save.completed=save.completed.filter(function(n){return n<=seq});
+    save.unlocked=clamp(seq+1,1,MAX_PLAYABLE);
+    save.finished=seq>=MAX_PLAYABLE;
+    /* checkpoint v zamknutom leveli neplatí */
+    save.checkpoint=(s.checkpoint&&levelUnlocked(s.checkpoint.level))?s.checkpoint:null;
     score=save.score;bestScore=save.best;bites=save.bites;dodges=save.dodges;
   }
   var st=storeGet('six-stylets-settings-v1');
@@ -1308,11 +1315,21 @@ function loadPersisted(){
 function hasProgress(){
   return save.finished||save.completed.length>0||save.unlocked>1||!!save.checkpoint;
 }
-function levelUnlocked(n){return n>=1&&n<=MAX_PLAYABLE&&n<=save.unlocked}
+/* Level je odomknutý len sekvenčne: Level 1 vždy, ďalší až po
+   dokončení predchádzajúceho (dokončený sa dá prehrať znova).
+   Levely 4–5 zatiaľ neexistujú, zostávajú zamknuté ako „čoskoro“. */
+function levelUnlocked(n){
+  if(!(n>=1&&n<=MAX_PLAYABLE))return false;
+  for(var i=1;i<n;i++)if(save.completed.indexOf(i)<0)return false;
+  return true;
+}
 function completeLevel(n){
+  if(!levelUnlocked(n))return;
   if(save.completed.indexOf(n)<0)save.completed.push(n);
-  if(n<MAX_PLAYABLE)save.unlocked=Math.max(save.unlocked,n+1);
-  if(n>=MAX_PLAYABLE)save.finished=true;
+  var seq=0;
+  while(seq<MAX_PLAYABLE&&save.completed.indexOf(seq+1)>=0)seq++;
+  save.unlocked=clamp(seq+1,1,MAX_PLAYABLE);
+  if(seq>=MAX_PLAYABLE)save.finished=true;
   persistSave();buildLevelCards();updateContinue();
 }
 function snapshotCheckpoint(stage){
@@ -1470,7 +1487,7 @@ function buildLevelCards(){
     var unlocked=levelUnlocked(d.n),done=save.completed.indexOf(d.n)>=0;
     var mini=document.createElement('div');
     mini.className='levelMini'+(unlocked?'':' locked');
-    mini.innerHTML='<b>0'+d.n+'</b><span>'+(unlocked?(lang==='en'?d.en:d.sk):L('locked'))+'</span><small>'+
+    mini.innerHTML='<b>0'+d.n+'</b><span>'+(unlocked?(lang==='en'?d.en:d.sk):icon('lock')+' '+L('locked'))+'</span><small>'+
       (unlocked?(lang==='en'?d.placeEn:d.placeSk):(d.n>MAX_PLAYABLE?L('comingSoon'):L('lockedSub')))+'</small>';
     strip.appendChild(mini);
     var card=document.createElement('button');card.type='button';
@@ -1529,12 +1546,15 @@ function updateContinue(){
 }
 function closePanels(){
   ['langPanel','levelsPanel','settingsPanel','helpPanel'].forEach(function(id){$(id).hidden=true});
+  $('menuScreen').classList.remove('panelOpen');
 }
-function openPanel(id){closePanels();$(id).hidden=false}
+function openPanel(id){closePanels();if(id==='levelsPanel')buildLevelCards();
+  $(id).hidden=false;$('menuScreen').classList.add('panelOpen')}
 function showMainMenu(panel){
   $('menuScreen').hidden=false;$('loadingScreen').hidden=true;
-  closePanels();if(panel)$(panel).hidden=false;
-  updateContinue();
+  closePanels();
+  if(panel){$(panel).hidden=false;$('menuScreen').classList.add('panelOpen')}
+  buildLevelCards();updateContinue();
 }
 function hideMenu(){$('menuScreen').hidden=true;closePanels()}
 function openMainMenuFromGame(){
