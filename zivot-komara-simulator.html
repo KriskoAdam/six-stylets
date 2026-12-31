@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Život komára simulátor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#dceef2; --panel:#ffffff; --ink:#10242e; --muted:#52707d;
+    --accent:#e23b4e; --accent2:#0e8a7b; --gold:#f5a623; --line:#bcd6dd;
+    --chip:#eef7f9; --shadow:0 18px 45px rgba(8,45,60,.22);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#07131c; --panel:#0e2230; --ink:#eaf6f8; --muted:#9fc0cb;
+      --line:#214254; --chip:#12303f; --shadow:0 18px 45px rgba(0,0,0,.5); }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Nunito",system-ui,sans-serif; background:var(--bg); color:var(--ink);
+    min-height:100dvh;
+    padding:14px 14px calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .wrap{max-width:1060px;margin:0 auto}
+  .topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .objective{
+    flex:1 1 280px;background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:10px 16px;font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:700;font-size:clamp(17px,2.6vw,22px);
+    line-height:1.25;box-shadow:var(--shadow);
+  }
+  .objective small{display:block;font-family:"Nunito",sans-serif;font-weight:800;font-size:13px;color:var(--muted)}
+  .btn{
+    font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:700;font-size:16px;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 16px;min-height:46px;
+    cursor:pointer;box-shadow:var(--shadow);
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-size:19px;padding:12px 26px}
+  .btn.teal{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .chip[hidden]{display:none}
+  .chip{
+    background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:7px 14px;
+    font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;min-height:38px;
+  }
+  .bar{width:92px;height:12px;border-radius:999px;background:rgba(120,150,160,.35);overflow:hidden}
+  .bar>i{display:block;height:100%;width:0%;border-radius:999px;transition:width .18s}
+  #bloodFill{background:linear-gradient(90deg,#b3122e,#ff4d5e)}
+  #energyFill{background:linear-gradient(90deg,#f5a623,#ffd23f)}
+  #growthFill{background:linear-gradient(90deg,#0e8a7b,#3fd68f)}
+  .life{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 2px 10px;font-weight:800;font-size:13.5px;color:var(--muted)}
+  .life .stage{padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+  .life .stage.on{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .life .arr{opacity:.6}
+  .gamebox{position:relative;border-radius:22px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line);background:#0a2536}
+  canvas{display:block;width:100%;aspect-ratio:960/600;touch-action:none;cursor:crosshair}
+  .overlay{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;
+    background:rgba(4,20,30,.55);backdrop-filter:blur(2px);z-index:5;
+  }
+  .overlay[hidden]{display:none}
+  .card{
+    max-width:560px;width:100%;text-align:center;color:#eaf6f8;background:rgba(9,34,48,.92);
+    border:1px solid rgba(255,255,255,.18);border-radius:24px;padding:26px 26px 22px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);max-height:100%;overflow:auto;
+  }
+  .card h1{font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-size:clamp(30px,6vw,46px);margin:0 0 6px;line-height:1.05}
+  .card h1 .red{color:#ff5d6e}
+  .card p{margin:8px 0;font-size:16px;line-height:1.5;color:#cfe6ec;font-weight:600}
+  .card .rules{text-align:left;margin:14px auto;max-width:440px;font-size:15px;line-height:1.65;color:#eaf6f8;font-weight:700}
+  .card .stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  .card .stats span{background:rgba(255,255,255,.1);border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px}
+  #actionBtn{
+    position:absolute;right:16px;bottom:16px;z-index:4;width:104px;height:104px;border-radius:50%;
+    border:3px solid rgba(255,255,255,.65);background:rgba(226,59,78,.92);color:#fff;
+    font-family:"Baloo 2","Nunito",system-ui,sans-serif;font-weight:800;font-size:17px;line-height:1.15;cursor:pointer;
+    box-shadow:0 12px 30px rgba(0,0,0,.45);touch-action:none;user-select:none;-webkit-user-select:none;
+  }
+  #actionBtn:active,#actionBtn.held{background:#ff5d6e;transform:scale(.96)}
+  #actionBtn[hidden]{display:none}
+  .help{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .help div{flex:1 1 200px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700;color:var(--muted);line-height:1.45}
+  .help b{color:var(--ink)}
+  .github{
+    margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+    font-size:14px;font-weight:700;color:var(--muted);line-height:1.5;
+  }
+  .github p{margin:0;flex:1 1 300px}
+  .github b{color:var(--ink)}
+  @media (max-width:560px){
+    body{padding:10px 10px calc(14px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+    #actionBtn{width:88px;height:88px;font-size:15px;right:12px;bottom:12px}
+    .bar{width:52px}
+    .objective{flex-basis:100%;padding:8px 14px;font-size:18px}
+    .btn{padding:8px 14px;min-height:42px}
+    .life{font-size:11.5px;gap:4px;margin-bottom:8px}
+    .life .stage{padding:3px 8px}
+    .hud{gap:6px;margin-bottom:8px}
+    .chip{font-size:12.5px;padding:5px 10px;min-height:32px;gap:6px}
+    .overlay{padding:10px}
+    .card{padding:14px 16px 16px;border-radius:18px}
+    .card h1{font-size:27px;margin-bottom:2px}
+    .card p{font-size:13.5px;line-height:1.4;margin:4px 0 10px}
+    .card .rules{display:none}
+    .card .stats{margin:6px 0 10px}
+    .card .stats span{font-size:12px;padding:4px 10px}
+    .btn.primary{font-size:17px;padding:10px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="objective"><span id="objTitle">Život komára</span><small id="objSub">Od larvy v jazierku až po nočný lov na krv.</small></div>
+    <button class="btn" id="pauseBtn" type="button">⏸ Pauza</button>
+    <button class="btn" id="soundBtn" type="button">🔊 Zvuk</button>
+  </div>
+
+  <div class="life" id="lifeStrip" aria-label="Životný cyklus komára">
+    <span class="stage" data-stage="egg">🥚 Vajíčko</span><span class="arr">→</span>
+    <span class="stage" data-stage="larva">🐛 Larva</span><span class="arr">→</span>
+    <span class="stage" data-stage="pupa">🫧 Kukla</span><span class="arr">→</span>
+    <span class="stage" data-stage="adult">🦟 Dospelý komár</span><span class="arr">→</span>
+    <span class="stage" data-stage="eggs">🥚 Nové vajíčka</span>
+  </div>
+
+  <div class="hud">
+    <span class="chip" id="dayChip">🌙 Deň 1</span>
+    <span class="chip" id="heartsChip">❤️❤️❤️</span>
+    <span class="chip" id="bloodChip">🩸 Krv <span class="bar"><i id="bloodFill"></i></span><span id="bloodNum">0%</span></span>
+    <span class="chip" id="energyChip">⚡ Energia <span class="bar"><i id="energyFill"></i></span><span id="energyNum">100%</span></span>
+    <span class="chip" id="growthChip" hidden>🌱 Rast <span class="bar"><i id="growthFill"></i></span><span id="growthNum">0/10</span></span>
+    <span class="chip">🥚 Vajíčka: <span id="eggsNum">0</span></span>
+    <span class="chip">⭐ Skóre: <span id="scoreNum">0</span></span>
+    <span class="chip" id="timerChip" hidden>🌅 Do úsvitu: <span id="timerNum">1:40</span></span>
+  </div>
+
+  <div class="gamebox" id="gamebox">
+    <canvas id="game" width="960" height="600" aria-label="Hracia plocha – život komára"></canvas>
+    <button id="actionBtn" type="button" hidden>SAŤ<br>KRV</button>
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <h1 id="ovTitle">Život <span class="red">komára</span> 🦟</h1>
+        <p id="ovText">Narodil si sa ako larva v jazierku. Najedz sa, premeň sa na komára, v noci napi krv človeku, uhni jeho ruke a naklaď vajíčka do vody. Preži čo najviac dní!</p>
+        <div class="rules" id="ovRules">
+          🐛 <b>Larva:</b> zjedz 10 rias, dýchaj pri hladine, vyhni sa rybe.<br>
+          🦟 <b>Komár:</b> pristáň na ruke a drž tlačidlo SAŤ KRV.<br>
+          ✋ Keď ho začne svrbieť, ruka plesne – rýchlo uleť!<br>
+          🌸 Nektár z kvetov ti doplní energiu.<br>
+          💧 S plným bruchom krvi naklaď vajíčka do misky s vodou.
+        </div>
+        <div class="stats" id="ovStats" hidden></div>
+        <button class="btn primary" id="ovBtn" type="button">Začať ako larva 🐛</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="help">
+    <div><b>⌨️ Klávesnica:</b> šípky alebo WASD = pohyb, medzerník (drž) = sať krv / klásť vajíčka, P = pauza.</div>
+    <div><b>📱 Dotyk a myš:</b> drž prst alebo myš na ploche a komár poletí za ním. Veľké červené tlačidlo drž pri saní krvi.</div>
+    <div><b>⚠️ Nebezpečenstvá:</b> plesknutie rukou, elektrická lampa, pavúk, prievan od ventilátora a svitanie.</div>
+  </div>
+
+  <div class="github">
+    <p><b>Chceš hru na GitHube?</b> Stiahni si ju ako jeden súbor <b>index.html</b>, nahraj ho do nového repozitára a v Settings → Pages zapni GitHub Pages. Hra funguje sama, bez ďalších súborov.</p>
+    <button class="btn teal" id="downloadBtn" type="button">⬇️ Stiahnuť index.html</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var W=960,H=600;
+var canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+var $=function(id){return document.getElementById(id)};
+var overlay=$('overlay'),ovTitle=$('ovTitle'),ovText=$('ovText'),ovRules=$('ovRules'),
+    ovStats=$('ovStats'),ovBtn=$('ovBtn'),actionBtn=$('actionBtn');
+
+function clamp(v,a,b){return v<a?a:(v>b?b:v)}
+function dist(x1,y1,x2,y2){var dx=x2-x1,dy=y2-y1;return Math.sqrt(dx*dx+dy*dy)}
+function rand(a,b){return a+Math.random()*(b-a)}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function ellipse(x,y,rx,ry,rot){ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot||0,0,Math.PI*2)}
+
+/* ---------- zvuk ---------- */
+var audio=null,buzzOsc=null,buzzGain=null,soundOn=true;
+function initAudio(){
+  if(audio||!window.AudioContext&&!window.webkitAudioContext)return;
+  try{
+    audio=new (window.AudioContext||window.webkitAudioContext)();
+    buzzOsc=audio.createOscillator();buzzOsc.type='sawtooth';buzzOsc.frequency.value=190;
+    var f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=900;
+    buzzGain=audio.createGain();buzzGain.gain.value=0;
+    buzzOsc.connect(f);f.connect(buzzGain);buzzGain.connect(audio.destination);buzzOsc.start();
+  }catch(e){audio=null}
+}
+function beep(freq,dur,type,vol,slide){
+  if(!audio||!soundOn)return;
+  var o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+  o.type=type||'sine';o.frequency.setValueAtTime(freq,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,slide),t+dur);
+  g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+dur);
+}
+function noiseBurst(dur,vol){
+  if(!audio||!soundOn)return;
+  var n=Math.floor(audio.sampleRate*dur),buf=audio.createBuffer(1,n,audio.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  var s=audio.createBufferSource();s.buffer=buf;
+  var g=audio.createGain();g.gain.value=vol;
+  var f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=1200;
+  s.connect(f);f.connect(g);g.connect(audio.destination);s.start();
+}
+
+/* ---------- stav hry ---------- */
+var mode='menu';           // menu | larva | transform | adult | paused | over
+var pausedFrom=null, scene='pond';
+var day=1, score=0, eggsTotal=0, bites=0, dodges=0, bestScore=0;
+var keys={}, pointer={down:false,x:0,y:0}, actionHeld=false;
+var time=0, shake=0;
+
+var P={x:480,y:300,vx:0,vy:0,face:1,hp:3,invuln:0,stun:0,blood:0,energy:100,
+       eaten:0,oxygen:100,itch:0,sucking:false,laying:0,wing:0};
+var algae=[], fish={x:200,y:420,dir:1,speed:120,phase:0};
+var hand={state:'idle',x:0,y:0,t:0,cool:3};
+var spider={x:118,y:120,phase:0};
+var flowers=[], particles=[], floaters=[];
+var dayTimer=100, fan={t:9,gust:0}, zapCool=0, gulpT=0;
+
+var ARM={x:715,y:452,rx:205,ry:54};
+var BOWL={x:150,y:512,rx:96,ry:30};
+var ZAPPER={x:452,y:128,r:64};
+
+function resetPlayer(x,y){P.x=x;P.y=y;P.vx=0;P.vy=0;P.invuln=0;P.stun=0;P.sucking=false;P.laying=0}
+function spawnAlgae(){
+  algae=[];
+  for(var i=0;i<12;i++)algae.push({x:rand(60,W-60),y:rand(150,H-70),r:rand(11,17),ph:rand(0,6.28),gone:false});
+}
+function spawnFlowers(){
+  flowers=[
+    {x:96,y:300,nectar:true,t:0,c:'#ff7eb6'},
+    {x:150,y:252,nectar:true,t:0,c:'#ffb84d'},
+    {x:66,y:238,nectar:true,t:0,c:'#c39bff'},
+    {x:180,y:330,nectar:true,t:0,c:'#ff7eb6'}
+  ];
+}
+function burst(x,y,color,n,spd){
+  for(var i=0;i<n;i++){var a=rand(0,6.28),s=rand(30,spd||160);
+    particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:rand(.35,.8),t:0,color:color,r:rand(2,5)});}
+}
+function floater(x,y,text,color){floaters.push({x:x,y:y,text:text,color:color||'#fff',t:0})}
+
+function setObjective(t,s){$('objTitle').textContent=t;$('objSub').textContent=s}
+function setStage(name){
+  var els=document.querySelectorAll('#lifeStrip .stage');
+  for(var i=0;i<els.length;i++)els[i].classList.toggle('on',els[i].getAttribute('data-stage')===name);
+}
+function showOverlay(title,text,rules,stats,btn){
+  ovTitle.innerHTML=title;ovText.innerHTML=text;
+  ovRules.innerHTML=rules||'';ovRules.style.display=rules?'':'none';
+  if(stats){ovStats.innerHTML=stats;ovStats.hidden=false}else ovStats.hidden=true;
+  ovBtn.innerHTML=btn;overlay.hidden=false;
+}
+function hideOverlay(){overlay.hidden=true}
+
+function updateHUD(){
+  $('dayChip').textContent=(scene==='pond'?'🌿 Jazierko':'🌙 Noc '+day);
+  var hearts='';for(var i=0;i<3;i++)hearts+=(i<P.hp?'❤️':'🖤');
+  $('heartsChip').textContent=hearts;
+  $('bloodFill').style.width=clamp(P.blood,0,100)+'%';
+  $('bloodNum').textContent=Math.round(P.blood)+'%';
+  $('energyFill').style.width=clamp(P.energy,0,100)+'%';
+  $('energyNum').textContent=Math.round(P.energy)+'%';
+  $('growthFill').style.width=(P.eaten*10)+'%';
+  $('growthNum').textContent=P.eaten+'/10';
+  $('eggsNum').textContent=eggsTotal;
+  $('scoreNum').textContent=score;
+  var t=Math.max(0,Math.ceil(dayTimer));
+  $('timerNum').textContent=Math.floor(t/60)+':'+('0'+(t%60)).slice(-2);
+  $('growthChip').hidden=scene!=='pond';
+  $('bloodChip').hidden=scene==='pond';
+  $('timerChip').hidden=scene==='pond'||mode==='menu';
+  actionBtn.hidden=!(mode==='adult');
+  if(mode==='adult'){
+    var inBowl=inEllipse(P.x,P.y,BOWL);
+    actionBtn.innerHTML=(P.blood>=60&&inBowl)?'KLÁSŤ<br>VAJÍČKA':'SAŤ<br>KRV';
+  }
+}
+function inEllipse(x,y,e){var dx=(x-e.x)/e.rx,dy=(y-e.y)/e.ry;return dx*dx+dy*dy<=1}
+
+/* ---------- priebeh ---------- */
+function startGame(){
+  day=1;score=0;eggsTotal=0;bites=0;dodges=0;
+  P.hp=3;P.blood=0;P.energy=100;P.eaten=0;P.oxygen=100;P.itch=0;
+  scene='pond';mode='larva';setStage('larva');
+  resetPlayer(480,240);spawnAlgae();
+  fish={x:180,y:440,dir:1,speed:115,phase:0};
+  particles=[];floaters=[];
+  setObjective('🐛 Si larva: zjedz 10 rias','Dýchaj pri hladine a vyhni sa rybe!');
+  hideOverlay();updateHUD();
+}
+function toTransform(){
+  mode='transform';setStage('pupa');score+=300;
+  burst(P.x,P.y,'#9fe8ff',36,200);beep(520,.5,'sine',.14,1040);
+  setObjective('🫧 Kukla…','O chvíľu sa z teba stane dospelý komár.');
+  showOverlay('Premena! 🫧🦟',
+    'Z larvy je kukla a z kukly sa práve vyliahol dospelý komár. Krídla máš, sosák máš — teraz potrebuješ krv, aby si mohol naklásť vajíčka.',
+    '🩸 Pristáň na ruke spiaceho človeka a drž <b>SAŤ KRV</b>.<br>✋ Keď ho svrbí, plesne rukou. Uleť včas!<br>🌸 Nektár = energia. 💧 Plné brucho = vajíčka do misky.',
+    null,'Vyletieť do noci 🌙');
+  updateHUD();
+}
+function startNight(){
+  scene='room';mode='adult';setStage('adult');
+  P.hp=3;P.blood=0;P.energy=100;P.itch=0;dayTimer=100;
+  resetPlayer(330,250);spawnFlowers();
+  hand={state:'idle',x:0,y:0,t:0,cool:rand(4,7)};
+  fan={t:rand(8,13),gust:0};zapCool=0;
+  setObjective('🦟 Noc '+day+': napi sa krvi (aspoň 60 %)','Pristáň na ruke a drž SAŤ KRV. Pozor na plesknutie!');
+  hideOverlay();updateHUD();
+}
+function nextDay(){
+  day++;score+=250;
+  showOverlay('Nová generácia! 🥚',
+    'Vajíčka sú vo vode a z nich budú nové larvy. Ty si prežil noc '+(day-1)+' — ale človek je teraz ostražitejší a ruka rýchlejšia.',
+    null,
+    '<span>🌙 Noc '+day+'</span><span>🥚 Vajíčok spolu: '+eggsTotal+'</span><span>⭐ Skóre: '+score+'</span>',
+    'Začať noc '+day+' 🌙');
+  mode='between';setStage('eggs');updateHUD();
+}
+function gameOver(reason){
+  mode='over';bestScore=Math.max(bestScore,score);
+  burst(P.x,P.y,'#ff5d6e',40,220);noiseBurst(.25,.25);beep(300,.7,'sawtooth',.1,60);
+  setObjective('💀 Koniec života komára',reason);
+  showOverlay('Koniec 🦟💀',reason,null,
+    '<span>🌙 Prežitých nocí: '+(scene==='room'?day-1:0)+'</span><span>🥚 Vajíčka: '+eggsTotal+'</span>'+
+    '<span>🩸 Uštipnutí: '+bites+'</span><span>✋ Úhybov: '+dodges+'</span>'+
+    '<span>⭐ Skóre: '+score+'</span><span>🏆 Najlepšie: '+bestScore+'</span>',
+    'Žiť znova od larvy 🐛');
+  updateHUD();
+}
+function hurt(why,kx,ky){
+  if(P.invuln>0||mode==='over')return;
+  P.hp--;P.invuln=1.6;P.stun=.55;shake=10;
+  P.vx+=kx||0;P.vy+=ky||0;
+  burst(P.x,P.y,'#ff5d6e',22,200);noiseBurst(.18,.3);
+  floater(P.x,P.y-34,why,'#ff8b96');
+  if(P.hp<=0)gameOver(scene==='pond'
+    ?'Ryba ťa zožrala skôr, než si stihol vyrásť. Taký je život larvy v jazierku.'
+    :'Človek ťa trafil. Krátky, ale poriadne otravný život komára sa skončil.');
+  updateHUD();
+}
+
+/* ---------- ovládanie ---------- */
+window.addEventListener('keydown',function(e){
+  var k=e.key.toLowerCase();
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k)>=0)e.preventDefault();
+  keys[k]=true;
+  if(k===' ')actionHeld=true;
+  if(k==='p')togglePause();
+});
+window.addEventListener('keyup',function(e){
+  var k=e.key.toLowerCase();keys[k]=false;
+  if(k===' ')actionHeld=false;
+});
+function canvasPos(e){
+  var r=canvas.getBoundingClientRect();
+  return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+}
+canvas.addEventListener('pointerdown',function(e){
+  initAudio();if(audio&&audio.state==='suspended')audio.resume();
+  var p=canvasPos(e);pointer.down=true;pointer.x=p.x;pointer.y=p.y;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',function(e){
+  if(!pointer.down)return;var p=canvasPos(e);pointer.x=p.x;pointer.y=p.y;
+});
+function pointerUp(){pointer.down=false}
+canvas.addEventListener('pointerup',pointerUp);
+canvas.addEventListener('pointercancel',pointerUp);
+actionBtn.addEventListener('pointerdown',function(e){e.preventDefault();initAudio();actionHeld=true;actionBtn.classList.add('held')});
+['pointerup','pointerleave','pointercancel'].forEach(function(ev){
+  actionBtn.addEventListener(ev,function(){actionHeld=false;actionBtn.classList.remove('held')});
+});
+ovBtn.addEventListener('click',function(){
+  initAudio();if(audio&&audio.state==='suspended')audio.resume();
+  if(mode==='menu'||mode==='over')startGame();
+  else if(mode==='transform')startNight();
+  else if(mode==='between')startNight();
+  else if(mode==='paused')togglePause();
+});
+function togglePause(){
+  if(mode==='larva'||mode==='adult'){
+    pausedFrom=mode;mode='paused';
+    showOverlay('Pauza ⏸','Komár si na chvíľu sadol na stenu a oddychuje.',null,null,'Pokračovať ▶️');
+  }else if(mode==='paused'){
+    mode=pausedFrom;hideOverlay();
+  }
+  updateHUD();
+}
+$('pauseBtn').addEventListener('click',togglePause);
+$('soundBtn').addEventListener('click',function(){
+  soundOn=!soundOn;this.textContent=soundOn?'🔊 Zvuk':'🔇 Ticho';
+  if(soundOn){initAudio();if(audio&&audio.state==='suspended')audio.resume()}
+});
+$('downloadBtn').addEventListener('click',function(){
+  var html='<!doctype html>\n'+document.documentElement.outerHTML;
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='index.html';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+});
+
+/* ---------- pohyb ---------- */
+function movePlayer(dt,accel,maxSpd,drag){
+  var ax=0,ay=0;
+  if(keys['arrowleft']||keys['a'])ax-=1;
+  if(keys['arrowright']||keys['d'])ax+=1;
+  if(keys['arrowup']||keys['w'])ay-=1;
+  if(keys['arrowdown']||keys['s'])ay+=1;
+  if(ax||ay){var m=Math.sqrt(ax*ax+ay*ay);P.vx+=ax/m*accel*dt;P.vy+=ay/m*accel*dt}
+  else if(pointer.down){
+    var dx=pointer.x-P.x,dy=pointer.y-P.y,d=Math.sqrt(dx*dx+dy*dy);
+    if(d>14){P.vx+=dx/d*accel*dt;P.vy+=dy/d*accel*dt}
+  }
+  P.vx*=Math.pow(drag,dt*60);P.vy*=Math.pow(drag,dt*60);
+  var sp=Math.sqrt(P.vx*P.vx+P.vy*P.vy);
+  if(sp>maxSpd){P.vx*=maxSpd/sp;P.vy*=maxSpd/sp}
+  P.x=clamp(P.x+P.vx*dt,26,W-26);
+  P.y=clamp(P.y+P.vy*dt,26,H-24);
+  if(Math.abs(P.vx)>12)P.face=P.vx>0?1:-1;
+  P.wing+=dt*(18+sp*.09);
+}
+
+/* ---------- aktualizácia: larva ---------- */
+function updateLarva(dt){
+  if(P.stun>0)P.stun-=dt;else movePlayer(dt,620,235,.90);
+  if(P.invuln>0)P.invuln-=dt;
+  // kyslík: dýcha pri hladine
+  if(P.y<118){if(P.oxygen<100){P.oxygen=Math.min(100,P.oxygen+55*dt);
+      if(Math.random()<dt*6)burst(P.x,P.y-14,'#cfefff',2,40);}}
+  else P.oxygen-=7.5*dt;
+  if(P.oxygen<=0){P.oxygen=35;hurt('Dochádza vzduch! 🫧',0,-260)}
+  // riasy
+  for(var i=0;i<algae.length;i++){var a=algae[i];
+    if(!a.gone&&dist(P.x,P.y,a.x,a.y)<a.r+20){
+      a.gone=true;P.eaten++;score+=40;
+      burst(a.x,a.y,'#3fd68f',14,130);beep(660,.16,'sine',.12,990);
+      floater(a.x,a.y-22,'Mňam! '+P.eaten+'/10','#8ff5bd');
+      setObjective('🐛 Larva: zjedz 10 rias ('+P.eaten+'/10)','Dýchaj pri hladine a vyhni sa rybe!');
+      if(P.eaten>=10){toTransform();return}
+    }
+  }
+  // ryba
+  fish.phase+=dt*2.2;
+  fish.x+=fish.dir*fish.speed*dt;
+  fish.y=430+Math.sin(fish.phase)*85;
+  if(fish.x>W-90)fish.dir=-1;
+  if(fish.x<90)fish.dir=1;
+  var mouthX=fish.x+fish.dir*78;
+  if(dist(P.x,P.y,mouthX,fish.y)<46||dist(P.x,P.y,fish.x,fish.y)<58){
+    hurt('Ryba ťa skoro zožrala! 🐟',(P.x-fish.x)*4,-320);
+  }
+  updateHUD();
+}
+
+/* ---------- aktualizácia: dospelý ---------- */
+function updateAdult(dt){
+  dayTimer-=dt;
+  if(dayTimer<=0){gameOver('Vyšlo slnko a ty si nestihol naklásť vajíčka. Komáre lovia v noci, nie cez deň.');return}
+  if(P.invuln>0)P.invuln-=dt;
+  if(zapCool>0)zapCool-=dt;
+
+  var onArm=inEllipse(P.x,P.y,ARM);
+  var inBowl=inEllipse(P.x,P.y,BOWL);
+  P.sucking=!!(actionHeld&&onArm&&P.stun<=0&&P.blood<100);
+
+  if(P.sucking){
+    P.vx*=Math.pow(.80,dt*60);P.vy*=Math.pow(.80,dt*60);
+    P.blood=Math.min(100,P.blood+13*dt);
+    P.itch+=dt*(.55+day*.07);
+    score+=dt*6;gulpT-=dt;
+    if(gulpT<=0){gulpT=.45;bites++;beep(240,.18,'sine',.10,110);
+      floater(P.x+rand(-14,14),P.y-30,['Mňam! 🩸','Svrbí ho…','Ešte trošku!','Dobrá krv!'][Math.floor(rand(0,4))],'#ffb3ba');}
+    if(P.blood>=60&&P.blood<62)
+      setObjective('💧 Brucho je plné dosť!','Leť k miske s vodou vľavo dole a drž KLÁSŤ VAJÍČKA.');
+    if(P.blood>=100)setObjective('💧 Brucho máš na prasknutie!','Rýchlo k miske s vodou a naklaď vajíčka.');
+  }else{
+    P.itch=Math.max(0,P.itch-dt*.25);
+    if(P.stun>0)P.stun-=dt;
+    else movePlayer(dt,1500,P.energy>0?345:190,.90);
+  }
+
+  // kladenie vajíčok
+  if(actionHeld&&inBowl&&P.blood>=60&&P.stun<=0){
+    P.laying+=dt;P.vx*=Math.pow(.82,dt*60);P.vy*=Math.pow(.82,dt*60);
+    if(Math.random()<dt*10)burst(P.x,P.y+16,'#ffe9a8',2,50);
+    setObjective('🥚 Kladieš vajíčka… '+Math.round(P.laying/2.4*100)+' %','Vydrž pri hladine vody!');
+    if(P.laying>=2.4){
+      var laid=Math.round(P.blood*1.4);
+      eggsTotal+=laid;score+=laid*4;P.blood=0;P.laying=0;P.itch=0;
+      burst(BOWL.x,BOWL.y-8,'#ffe9a8',42,210);beep(880,.4,'sine',.14,1320);
+      nextDay();return;
+    }
+  }else P.laying=Math.max(0,P.laying-dt*1.5);
+
+  // energia a nektár
+  P.energy-=dt*1.35;
+  if(P.energy<=0){P.energy=0;P.hp-=dt*.12;
+    if(Math.random()<dt*2)floater(P.x,P.y-34,'Hladný a slabý! 🌸','#ffd23f');
+    if(P.hp<=0){gameOver('Zomrel si od hladu. Aj komár potrebuje nektár z kvetov.');return}}
+  for(var i=0;i<flowers.length;i++){var f=flowers[i];
+    if(!f.nectar){f.t-=dt;if(f.t<=0)f.nectar=true;continue}
+    if(dist(P.x,P.y,f.x,f.y)<34){
+      f.nectar=false;f.t=9;P.energy=Math.min(100,P.energy+38);score+=25;
+      burst(f.x,f.y,'#ffd23f',16,140);beep(990,.2,'sine',.12,1480);
+      floater(f.x,f.y-28,'Nektár! +energia 🌸','#ffd23f');
+    }
+  }
+
+  // ventilátor / prievan
+  fan.t-=dt;
+  if(fan.t<=0&&fan.gust<=0){fan.gust=3;fan.t=rand(11,16);
+    floater(760,210,'Prievan! 💨','#bfe9ff');beep(180,.6,'sine',.05,90);}
+  if(fan.gust>0){fan.gust-=dt;P.vx-=520*dt;P.vy+=Math.sin(time*7)*160*dt}
+
+  // elektrická lampa
+  if(dist(P.x,P.y,ZAPPER.x,ZAPPER.y)<ZAPPER.r&&zapCool<=0){
+    zapCool=1.4;burst(P.x,P.y,'#ffe45e',26,260);beep(1400,.22,'square',.08,300);
+    var dx=P.x-ZAPPER.x,dy=P.y-ZAPPER.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+    hurt('Bzzzt! Elektrická lampa! ⚡',dx/d*430,dy/d*430);
+    if(mode==='over')return;
+  }
+
+  // pavúk
+  spider.phase+=dt*.55;
+  spider.y=150+Math.sin(spider.phase)*78;
+  spider.x=118+Math.sin(spider.phase*.7)*26;
+  if(dist(P.x,P.y,spider.x,spider.y)<40){
+    hurt('Pavúk ťa chytil! 🕷️',(P.x-spider.x)*5,240);
+    if(mode==='over')return;
+  }
+
+  // ruka človeka
+  hand.cool-=dt;
+  if(hand.state==='idle'){
+    var trigger=(P.sucking&&P.itch>1)||(day>=2&&hand.cool<=0&&Math.random()<dt*.10);
+    if(trigger&&hand.cool<=0){
+      hand.state='warn';hand.x=P.x;hand.y=P.y;
+      hand.t=Math.max(.5,1.02-day*.09);
+      floater(P.x,P.y-46,'Svrbí ho! ✋','#ffd23f');beep(520,.15,'sine',.08,760);
+    }
+  }else if(hand.state==='warn'){
+    hand.t-=dt;
+    if(hand.t<=0){
+      hand.state='slap';hand.t=.34;shake=7;noiseBurst(.22,.4);
+      if(dist(P.x,P.y,hand.x,hand.y)<82){
+        P.blood=Math.max(0,P.blood-16);P.itch=0;
+        hurt('PLESK! Trafil ťa! ✋',(P.x-hand.x)*5,-330);
+        if(mode==='over')return;
+      }else{
+        dodges++;score+=60;P.itch=Math.max(0,P.itch-.7);
+        floater(hand.x,hand.y-56,'Minul! 😎 +60','#8ff5bd');beep(760,.2,'sine',.12,1140);
+      }
+      hand.cool=Math.max(1.6,3.4-day*.3);
+    }
+  }else if(hand.state==='slap'){
+    hand.t-=dt;if(hand.t<=0)hand.state='idle';
+  }
+  updateHUD();
+}
+
+/* ---------- kreslenie: jazierko ---------- */
+function drawPond(){
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#7fd4e8');g.addColorStop(.18,'#2e8fb5');g.addColorStop(1,'#0d4a6b');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // slnko a breh
+  ctx.fillStyle='#ffe9a8';ellipse(850,58,40,40);ctx.fill();
+  ctx.fillStyle='#3e9e5f';ctx.fillRect(0,0,W,34);
+  ctx.fillStyle='#2f7d4a';
+  for(var i=0;i<26;i++){var gx=i*38+((i*53)%17);
+    ctx.beginPath();ctx.moveTo(gx,36);ctx.quadraticCurveTo(gx+5,8,gx+12,34);ctx.fill();}
+  // hladina
+  ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=3;ctx.beginPath();
+  for(var x=0;x<=W;x+=16){var y=104+Math.sin(x*.03+time*2.4)*4;x===0?ctx.moveTo(x,y):ctx.lineTo(x,y)}
+  ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.13)';ctx.fillRect(0,104,W,16);
+  floater0(480,84,'↑ hladina – tu dýchaš ↑','rgba(255,255,255,.9)',17);
+  // svetelné lúče a bubliny
+  ctx.fillStyle='rgba(255,255,255,.06)';
+  for(var r=0;r<4;r++){ctx.beginPath();var lx=140+r*230+Math.sin(time*.4+r)*16;
+    ctx.moveTo(lx,104);ctx.lineTo(lx+70,104);ctx.lineTo(lx+150,H);ctx.lineTo(lx+30,H);ctx.fill();}
+  ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=2;
+  for(var b=0;b<22;b++){var bx=(b*173)%W,by=H-((time*26+b*97)%(H-130));
+    ellipse(bx,by,3+(b%4),3+(b%4));ctx.stroke();}
+  // dno a kamene
+  ctx.fillStyle='#8a7a52';ctx.beginPath();ctx.moveTo(0,H);
+  for(var sx=0;sx<=W;sx+=60)ctx.lineTo(sx,H-26-Math.sin(sx*.02)*10);
+  ctx.lineTo(W,H);ctx.fill();
+  ctx.fillStyle='#6f6247';
+  [[120,566,44],[300,578,30],[640,570,52],[860,580,36]].forEach(function(s){ellipse(s[0],s[1],s[2],s[2]*.45);ctx.fill()});
+  // riasy (jedlo)
+  algae.forEach(function(a){
+    if(a.gone)return;
+    var bob=Math.sin(time*2+a.ph)*4;
+    ctx.fillStyle='#2fae5f';ellipse(a.x,a.y+bob,a.r,a.r*.8);ctx.fill();
+    ctx.fillStyle='#57d98a';ellipse(a.x-a.r*.3,a.y+bob-a.r*.25,a.r*.55,a.r*.4);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;
+    ellipse(a.x,a.y+bob,a.r+5+Math.sin(time*3+a.ph)*2,(a.r+5)*.8);ctx.stroke();
+  });
+  drawFish();
+  drawLarva();
+  // kyslík
+  ctx.fillStyle='rgba(4,30,45,.55)';rr(18,48,190,30,15);ctx.fill();
+  ctx.fillStyle='#bfe9ff';rr(24,54,178*clamp(P.oxygen,0,100)/100,18,9);ctx.fill();
+  ctx.fillStyle='#08344a';ctx.font='800 14px Nunito,sans-serif';ctx.textAlign='center';
+  ctx.fillText('🫧 Kyslík',113,68);
+}
+function drawFish(){
+  ctx.save();ctx.translate(fish.x,fish.y);ctx.scale(fish.dir,1);
+  var wag=Math.sin(time*9)*.35;
+  ctx.fillStyle='#e8762d';
+  ctx.beginPath();ctx.moveTo(-58,0);ctx.lineTo(-102,-34+wag*30);ctx.lineTo(-102,34+wag*30);ctx.closePath();ctx.fill();
+  ellipse(0,0,76,40);ctx.fill();
+  ctx.fillStyle='#f59a4d';ellipse(8,10,58,26);ctx.fill();
+  ctx.fillStyle='#c75a1e';
+  [-26,2,30].forEach(function(x){ellipse(x,0,9,36);ctx.fill()});
+  ctx.fillStyle='#fff';ellipse(48,-12,11,11);ctx.fill();
+  ctx.fillStyle='#10242e';ellipse(52,-12,5.5,5.5);ctx.fill();
+  ctx.strokeStyle='#8a3d12';ctx.lineWidth=4;ctx.beginPath();
+  ctx.arc(66,8,13,-.9,.9);ctx.stroke();
+  ctx.restore();
+}
+function drawLarva(){
+  if(P.invuln>0&&Math.floor(time*12)%2===0)ctx.globalAlpha=.4;
+  ctx.save();ctx.translate(P.x,P.y);ctx.rotate(clamp(P.vy*.0012,-.5,.5)*P.face);ctx.scale(P.face,1);
+  var wig=Math.sin(time*11)*5;
+  for(var i=5;i>=0;i--){
+    var sx=-i*13,sy=Math.sin(time*11-i*.9)*4;
+    ctx.fillStyle=i%2?'#c9b458':'#e3cf7d';
+    ellipse(sx,sy,13-i*.7,10-i*.5);ctx.fill();
+    ctx.strokeStyle='rgba(120,95,30,.5)';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  ctx.fillStyle='#8a7433';ellipse(14,wig*.3,11,10);ctx.fill();
+  ctx.fillStyle='#10242e';ellipse(18,wig*.3-3,3,3);ctx.fill();
+  // dýchacia trubička k hladine
+  ctx.strokeStyle='#8a7433';ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(-66,0);ctx.quadraticCurveTo(-80,-18,-74,-34);ctx.stroke();
+  ctx.restore();ctx.globalAlpha=1;
+}
+
+/* ---------- kreslenie: izba ---------- */
+function drawRoom(){
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#16283f');g.addColorStop(.7,'#1d3350');g.addColorStop(1,'#132233');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // tapeta bodky
+  ctx.fillStyle='rgba(255,255,255,.05)';
+  for(var x=30;x<W;x+=64)for(var y=28;y<430;y+=64){ellipse(x+(y%128?18:0),y,4,4);ctx.fill()}
+  // okno s mesiacom
+  ctx.fillStyle='#0a1a2e';rr(742,36,176,196,14);ctx.fill();
+  ctx.strokeStyle='#5a4632';ctx.lineWidth=10;rr(742,36,176,196,14);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(830,36);ctx.lineTo(830,232);ctx.moveTo(742,134);ctx.lineTo(918,134);ctx.stroke();
+  ctx.fillStyle='#f7e8b0';ellipse(872,84,27,27);ctx.fill();
+  ctx.fillStyle='#0a1a2e';ellipse(884,76,23,23);ctx.fill();
+  ctx.fillStyle='#fff';
+  [[772,70],[800,112],[770,180],[886,170],[852,205]].forEach(function(s,i){
+    var tw=2+Math.sin(time*3+i*2)*1.2;ellipse(s[0],s[1],tw,tw);ctx.fill();});
+  // podlaha
+  ctx.fillStyle='#4a3524';ctx.fillRect(0,520,W,80);
+  ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=3;
+  for(var fx=0;fx<W;fx+=120){ctx.beginPath();ctx.moveTo(fx,520);ctx.lineTo(fx-30,H);ctx.stroke()}
+  drawPlant();drawBowl();drawZapper();drawWebSpider();drawFan();drawBed();
+  if(hand.state==='warn')drawWarn();
+  drawMosquito();
+  if(hand.state==='slap')drawHand();
+  if(fan.gust>0)drawWind();
+}
+function drawPlant(){
+  ctx.fillStyle='#b3543a';
+  ctx.beginPath();ctx.moveTo(86,470);ctx.lineTo(196,470);ctx.lineTo(182,540);ctx.lineTo(100,540);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#93422c';rr(78,452,126,24,8);ctx.fill();
+  ctx.strokeStyle='#2f8a4e';ctx.lineWidth=6;ctx.lineCap='round';
+  flowers.forEach(function(f){
+    ctx.beginPath();ctx.moveTo(141,456);
+    ctx.quadraticCurveTo(141+(f.x-141)*.4,(456+f.y)/2,f.x,f.y+12);ctx.stroke();
+  });
+  ctx.fillStyle='#35a35c';
+  [[96,392,-.7],[188,398,.7],[118,356,-.4],[172,350,.4]].forEach(function(l){
+    ctx.save();ctx.translate(l[0],l[1]);ctx.rotate(l[2]);ellipse(0,0,34,13);ctx.fill();ctx.restore();});
+  flowers.forEach(function(f){
+    if(!f.nectar){ctx.fillStyle='#7a9a72';ellipse(f.x,f.y,8,8);ctx.fill();return}
+    var pulse=1+Math.sin(time*4+f.x)*.08;
+    ctx.save();ctx.translate(f.x,f.y);ctx.scale(pulse,pulse);
+    ctx.fillStyle=f.c;
+    for(var i=0;i<6;i++){var a=i*Math.PI/3;ellipse(Math.cos(a)*13,Math.sin(a)*13,11,8,a);ctx.fill()}
+    ctx.fillStyle='#ffd23f';ellipse(0,0,9,9);ctx.fill();
+    ctx.restore();
+    ctx.fillStyle='rgba(255,210,63,.25)';ellipse(f.x,f.y,30,30);ctx.fill();
+  });
+}
+function drawBowl(){
+  ctx.fillStyle='#5a4632';rr(BOWL.x-118,536,236,16,6);ctx.fill();
+  ctx.fillRect(BOWL.x-104,552,14,40);ctx.fillRect(BOWL.x+90,552,14,40);
+  ctx.fillStyle='#7fb7c9';
+  ctx.beginPath();ctx.moveTo(BOWL.x-BOWL.rx,BOWL.y);
+  ctx.quadraticCurveTo(BOWL.x,BOWL.y+58,BOWL.x+BOWL.rx,BOWL.y);ctx.closePath();ctx.fill();
+  var ready=P.blood>=60;
+  ctx.fillStyle=ready?'#57c8e8':'#3d8fb5';
+  ellipse(BOWL.x,BOWL.y,BOWL.rx,BOWL.ry);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2.5;
+  for(var i=0;i<3;i++){ellipse(BOWL.x,BOWL.y,(30+i*26+((time*22)%26)),(30+i*26+((time*22)%26))*.3);ctx.stroke()}
+  if(ready)floater0(BOWL.x,BOWL.y-52,'💧 sem naklaď vajíčka','#bfe9ff',17);
+}
+function drawZapper(){
+  ctx.strokeStyle='#0c1622';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(ZAPPER.x,0);ctx.lineTo(ZAPPER.x,72);ctx.stroke();
+  var glow=ctx.createRadialGradient(ZAPPER.x,ZAPPER.y,8,ZAPPER.x,ZAPPER.y,ZAPPER.r+44);
+  glow.addColorStop(0,'rgba(160,120,255,.55)');glow.addColorStop(1,'rgba(160,120,255,0)');
+  ctx.fillStyle=glow;ellipse(ZAPPER.x,ZAPPER.y,ZAPPER.r+44,ZAPPER.r+44);ctx.fill();
+  ctx.fillStyle='#2a2f3a';rr(ZAPPER.x-42,72,84,20,8);ctx.fill();
+  ctx.fillStyle='#8f6fe8';rr(ZAPPER.x-34,92,68,72,12);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=2;
+  for(var x=-24;x<=24;x+=12){ctx.beginPath();ctx.moveTo(ZAPPER.x+x,96);ctx.lineTo(ZAPPER.x+x,160);ctx.stroke()}
+  ctx.fillStyle='#2a2f3a';rr(ZAPPER.x-42,164,84,16,8);ctx.fill();
+  if(Math.random()<.25){ctx.strokeStyle='#ffe45e';ctx.lineWidth=2;ctx.beginPath();
+    var sx=ZAPPER.x+rand(-28,28),sy=ZAPPER.y+rand(-28,28);
+    ctx.moveTo(sx,sy);ctx.lineTo(sx+rand(-16,16),sy+rand(-16,16));ctx.lineTo(sx+rand(-22,22),sy+rand(-22,22));ctx.stroke();}
+  floater0(ZAPPER.x,ZAPPER.y+96,'⚡ elektrická lampa','rgba(200,180,255,.9)',15);
+}
+function drawWebSpider(){
+  ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=2;
+  for(var i=0;i<=4;i++){var a=i*Math.PI/8;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*190,Math.sin(a)*190);ctx.stroke();}
+  for(var r=42;r<=168;r+=42){ctx.beginPath();
+    for(var j=0;j<=4;j++){var aa=j*Math.PI/8,px=Math.cos(aa)*r,py=Math.sin(aa)*r;
+      j===0?ctx.moveTo(px,py):ctx.lineTo(px,py)}ctx.stroke();}
+  ctx.strokeStyle='rgba(255,255,255,.65)';
+  ctx.beginPath();ctx.moveTo(spider.x,0);ctx.lineTo(spider.x,spider.y-16);ctx.stroke();
+  ctx.save();ctx.translate(spider.x,spider.y);
+  ctx.strokeStyle='#1c1420';ctx.lineWidth=4;ctx.lineCap='round';
+  for(var l=0;l<4;l++){var off=Math.sin(time*6+l)*3;
+    ctx.beginPath();ctx.moveTo(-8,-4+l*6);ctx.lineTo(-26,-14+l*10+off);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(8,-4+l*6);ctx.lineTo(26,-14+l*10-off);ctx.stroke();}
+  ctx.fillStyle='#2b1d33';ellipse(0,8,17,20);ctx.fill();
+  ellipse(0,-12,11,11);ctx.fill();
+  ctx.fillStyle='#ff5d6e';ellipse(-4,-14,2.6,2.6);ctx.fill();ellipse(4,-14,2.6,2.6);ctx.fill();
+  ctx.restore();
+}
+function drawFan(){
+  ctx.fillStyle='#31465c';rr(892,262,54,120,14);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
+  ellipse(919,308,34,40);ctx.stroke();
+  ctx.save();ctx.translate(919,308);ctx.rotate(time*(fan.gust>0?26:5));
+  ctx.fillStyle='rgba(190,220,235,.8)';
+  for(var i=0;i<3;i++){ctx.rotate(Math.PI*2/3);ellipse(0,-19,10,20);ctx.fill()}
+  ctx.restore();
+  ctx.fillStyle='#9fc0cb';ellipse(919,308,7,7);ctx.fill();
+}
+function drawWind(){
+  ctx.strokeStyle='rgba(191,233,255,.65)';ctx.lineWidth=4;ctx.lineCap='round';
+  for(var i=0;i<7;i++){
+    var y=180+i*46,x=W-((time*620+i*210)%(W+260));
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+70,y-12,x+140,y);ctx.stroke();
+  }
+}
+function drawBed(){
+  // posteľ
+  ctx.fillStyle='#5a4632';rr(452,392,492,26,10);ctx.fill();
+  ctx.fillRect(452,300,26,220);
+  ctx.fillStyle='#e8eef2';rr(470,414,474,96,18);ctx.fill();
+  // vankúš a hlava
+  ctx.fillStyle='#ffffff';rr(486,384,150,64,24);ctx.fill();
+  ctx.fillStyle='#f2c49b';ellipse(562,414,40,36);ctx.fill();
+  ctx.fillStyle='#4a3220';ctx.beginPath();ctx.arc(562,404,40,Math.PI*.95,Math.PI*1.95);ctx.fill();
+  ctx.strokeStyle='#8a5a34';ctx.lineWidth=3;ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(548,416,7,.15*Math.PI,.85*Math.PI);ctx.stroke();
+  ctx.beginPath();ctx.arc(580,416,7,.15*Math.PI,.85*Math.PI);ctx.stroke();
+  ctx.beginPath();ctx.arc(564,436,8,.1*Math.PI,.9*Math.PI);ctx.stroke();
+  ctx.fillStyle='rgba(190,220,255,.95)';ctx.font='800 26px "Baloo 2","Nunito",system-ui,sans-serif';ctx.textAlign='left';
+  var zz=Math.sin(time*2)*4;
+  ctx.fillText('Z',612,372+zz);ctx.font='800 19px "Baloo 2","Nunito",system-ui,sans-serif';
+  ctx.fillText('z',636,352+zz);ctx.font='800 14px "Baloo 2","Nunito",system-ui,sans-serif';
+  ctx.fillText('z',654,336+zz);
+  // prikrývka
+  ctx.fillStyle='#2e7d8f';rr(612,438,332,86,20);ctx.fill();
+  ctx.fillStyle='#35919f';
+  for(var i=0;i<4;i++)rr(632+i*80,452,52,58,14),ctx.fill();
+  // ruka – cieľ
+  ctx.save();ctx.translate(ARM.x,ARM.y);ctx.rotate(-.06);
+  ctx.fillStyle='#f2c49b';ellipse(0,0,ARM.rx,ARM.ry);ctx.fill();
+  ctx.fillStyle='#eab184';ellipse(-30,14,ARM.rx*.82,ARM.ry*.62);ctx.fill();
+  // prsty
+  for(var f=0;f<4;f++){ellipse(ARM.rx-6,-26+f*17,34,10.5,(f-1.5)*.12);ctx.fillStyle='#f2c49b';ctx.fill()}
+  ctx.restore();
+  var pulse=.5+Math.sin(time*4)*.22;
+  ctx.strokeStyle='rgba(255,93,110,'+pulse+')';ctx.lineWidth=4;ctx.setLineDash([12,10]);
+  ellipse(ARM.x,ARM.y,ARM.rx+8,ARM.ry+10,-.06);ctx.stroke();ctx.setLineDash([]);
+  if(!P.sucking)floater0(ARM.x,ARM.y-88,'🩸 pristáň sem a saj krv','#ffb3ba',18);
+}
+function drawWarn(){
+  var total=Math.max(.5,1.02-day*.09),frac=clamp(hand.t/total,0,1);
+  ctx.fillStyle='rgba(0,0,0,.4)';ellipse(hand.x,hand.y,82,82);ctx.fill();
+  ctx.strokeStyle='#ff5d6e';ctx.lineWidth=6;
+  ctx.beginPath();ctx.arc(hand.x,hand.y,82,-Math.PI/2,-Math.PI/2+frac*Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#ffd23f';ctx.font='800 44px "Baloo 2","Nunito",system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText('!',hand.x,hand.y-92);
+}
+function drawHand(){
+  ctx.save();ctx.translate(hand.x,hand.y);ctx.rotate(-.5);
+  ctx.fillStyle='rgba(0,0,0,.35)';ellipse(6,12,86,72);ctx.fill();
+  ctx.fillStyle='#f2c49b';ellipse(0,0,72,60);ctx.fill();
+  for(var f=0;f<4;f++){ellipse(-42+f*28,-78,13,42,(f-1.5)*.14);ctx.fill()}
+  ellipse(76,18,15,38,.8);ctx.fill();
+  ctx.strokeStyle='rgba(160,100,55,.55)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,6,38,.2*Math.PI,.8*Math.PI);ctx.stroke();
+  ctx.restore();
+}
+function drawMosquito(){
+  if(P.invuln>0&&Math.floor(time*12)%2===0)ctx.globalAlpha=.4;
+  ctx.save();ctx.translate(P.x,P.y);
+  ctx.rotate(clamp(P.vy*.0009,-.45,.45)*P.face);
+  ctx.scale(P.face,1);
+  var flap=Math.sin(P.wing)*.75;
+  // krídla
+  ctx.fillStyle='rgba(220,240,255,.55)';
+  ctx.save();ctx.rotate(-.55-flap*.6);ellipse(-6,-26,34,10,-.5);ctx.fill();ctx.restore();
+  ctx.save();ctx.rotate(-.15+flap*.6);ellipse(-16,-20,30,9,-.25);ctx.fill();ctx.restore();
+  // nohy
+  ctx.strokeStyle='#3a2c22';ctx.lineWidth=3;ctx.lineCap='round';
+  for(var i=0;i<3;i++){
+    var lx=-4+i*10,sw=Math.sin(time*14+i*2)*4;
+    ctx.beginPath();ctx.moveTo(lx,8);ctx.lineTo(lx-8,24);ctx.lineTo(lx-16,36+sw);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(lx,8);ctx.lineTo(lx+10,22);ctx.lineTo(lx+18,34-sw);ctx.stroke();
+  }
+  // brucho – rastie a červená podľa krvi
+  var bf=P.blood/100,abdR=15+bf*13;
+  var abdGrad=ctx.createLinearGradient(-46,0,-8,0);
+  abdGrad.addColorStop(0,bf>.25?'#c21730':'#6b5636');
+  abdGrad.addColorStop(1,bf>.25?'#ff4d5e':'#8a744a');
+  ctx.fillStyle=abdGrad;ellipse(-30,4,26+bf*12,abdR*.72,.28);ctx.fill();
+  ctx.strokeStyle='rgba(40,25,15,.55)';ctx.lineWidth=3;
+  for(var s=0;s<4;s++){ctx.beginPath();
+    ctx.arc(-44+s*11,1+s*2.4,abdR*.62,-1.1,1.1);ctx.stroke();}
+  // hruď a hlava
+  ctx.fillStyle='#54402a';ellipse(2,0,17,14);ctx.fill();
+  ctx.fillStyle='#6b5636';ellipse(20,-4,11,10);ctx.fill();
+  ctx.fillStyle='#c21730';ellipse(24,-7,5.5,5.5);ctx.fill();
+  ctx.fillStyle='#fff';ellipse(26,-9,1.8,1.8);ctx.fill();
+  // sosák
+  ctx.strokeStyle='#2c2016';ctx.lineWidth=3.5;
+  ctx.beginPath();ctx.moveTo(29,0);
+  ctx.lineTo(P.sucking?44:52,P.sucking?20:8);ctx.stroke();
+  // tykadlá
+  ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(24,-12);ctx.quadraticCurveTo(38,-26,50,-24);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(20,-13);ctx.quadraticCurveTo(30,-30,42,-32);ctx.stroke();
+  ctx.restore();ctx.globalAlpha=1;
+  if(P.sucking){
+    ctx.fillStyle='rgba(255,77,94,.9)';
+    ellipse(P.x+P.face*30,P.y+16,5+Math.sin(time*10)*1.6,5+Math.sin(time*10)*1.6);ctx.fill();
+  }
+}
+function floater0(x,y,text,color,size){
+  ctx.font='800 '+(size||16)+'px "Baloo 2","Nunito",system-ui,sans-serif';ctx.textAlign='center';
+  ctx.lineWidth=4;ctx.strokeStyle='rgba(4,24,36,.65)';
+  ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y);
+}
+
+/* ---------- hlavná slučka ---------- */
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(.033,(now-last)/1000);last=now;time+=dt;
+  if(mode==='larva')updateLarva(dt);
+  else if(mode==='adult')updateAdult(dt);
+  // častice a nápisy
+  particles=particles.filter(function(p){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=190*dt;return p.t<p.life});
+  floaters=floaters.filter(function(f){f.t+=dt;f.y-=42*dt;return f.t<1.25});
+  // bzučanie
+  if(buzzGain){
+    var sp=Math.sqrt(P.vx*P.vx+P.vy*P.vy);
+    var target=(soundOn&&mode==='adult')?.016+Math.min(.03,sp*.00007):0;
+    buzzGain.gain.setTargetAtTime(target,audio.currentTime,.06);
+    buzzOsc.frequency.setTargetAtTime(175+sp*.35+(P.sucking?-40:0),audio.currentTime,.05);
+  }
+  ctx.save();
+  if(shake>0){ctx.translate(rand(-shake,shake),rand(-shake,shake));shake*=Math.pow(.001,dt);if(shake<.3)shake=0}
+  if(scene==='pond')drawPond();else drawRoom();
+  particles.forEach(function(p){
+    ctx.globalAlpha=1-p.t/p.life;ctx.fillStyle=p.color;
+    ellipse(p.x,p.y,p.r,p.r);ctx.fill();ctx.globalAlpha=1;});
+  floaters.forEach(function(f){
+    ctx.globalAlpha=1-f.t/1.25;floater0(f.x,f.y,f.text,f.color,19);ctx.globalAlpha=1;});
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- štart ---------- */
+spawnAlgae();spawnFlowers();setStage('larva');
+mode='menu';scene='pond';
+showOverlay('Život <span class="red">komára</span> 🦟',
+  'Narodil si sa ako larva v jazierku. Najedz sa, premeň sa na komára, v noci napi krv človeku, uhni jeho ruke a naklaď vajíčka do vody. Preži čo najviac dní!',
+  '🐛 <b>Larva:</b> zjedz 10 rias, dýchaj pri hladine, vyhni sa rybe.<br>'+
+  '🦟 <b>Komár:</b> pristáň na ruke a drž tlačidlo SAŤ KRV.<br>'+
+  '✋ Keď ho začne svrbieť, ruka plesne – rýchlo uleť!<br>'+
+  '🌸 Nektár z kvetov ti doplní energiu.<br>'+
+  '💧 S plným bruchom krvi naklaď vajíčka do misky s vodou.',
+  null,'Začať ako larva 🐛');
+updateHUD();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
