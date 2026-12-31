@@ -55,9 +55,11 @@ html.pseudoFs .wrap{top:0;left:0;right:0;bottom:auto;height:var(--appH,100dvh)}
 #installSheet[hidden]{display:none}
 #installSheet .card ol{margin:12px 0;padding-left:22px;font-size:16px;line-height:1.7;font-weight:700;color:#eaf6f8}
 .gamebox{position:absolute;inset:0;overflow:hidden;background:#071522;touch-action:none;overscroll-behavior:none}
-/* CSS veľkosť nastavuje resize2D()/resize3D() presne na viewport – žiadny stretch */
-canvas#game{position:absolute;left:0;top:0;display:block;touch-action:none;cursor:crosshair;overscroll-behavior:none}
-#game3d{position:absolute;left:0;top:0;z-index:1;touch-action:none;overscroll-behavior:none;will-change:filter}
+/* Canvas vždy pokrýva celú hraciu plochu (CSS 100 %); JS nastavuje len
+   backing buffer a logický viewport – žiadny stretch ani čierny pás,
+   aj keby inline veľkosť zastarala po otočení/fullscreene. */
+canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;overscroll-behavior:none}
+#game3d{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;background:#101c2c;touch-action:none;overscroll-behavior:none;will-change:filter}
 #game3d[hidden]{display:none}
 #vignette{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;
   background:radial-gradient(ellipse at center,transparent 50%,rgba(170,8,28,.62) 100%)}
@@ -155,8 +157,10 @@ canvas#game{position:absolute;left:0;top:0;display:block;touch-action:none;curso
 #bioStages li i .ic{width:11px;height:11px;stroke-width:2.6}
 .stats .ic,.ovStats .ic{color:#ff8a96}
 #wipe{position:absolute;inset:0;z-index:60;background:#02070d;display:grid;place-items:center;
-  opacity:0;pointer-events:none;transition:opacity .45s cubic-bezier(.4,0,.2,1)}
-#wipe.on{opacity:1;pointer-events:auto}
+  visibility:hidden;opacity:0;pointer-events:none;
+  transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility 0s linear .45s}
+#wipe.on{visibility:visible;opacity:1;pointer-events:auto;
+  transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility 0s}
 #wipe .wipeIc{width:74px;height:74px;color:#e8263d;stroke-width:1.2;
   animation:wipePulse 1s ease-in-out infinite}
 @keyframes wipePulse{50%{transform:scale(1.12) rotate(-4deg);opacity:.65}}
@@ -919,11 +923,28 @@ function remapWorld(oldW,oldH){
   if(typeof particles!=='undefined')particles.forEach(function(q){q.x*=sx;q.y*=sy});
   if(typeof floaters!=='undefined')floaters.forEach(function(q){q.x*=sx;q.y*=sy});
 }
+var resizeRetryTimer=null;
+function scheduleResizeRetry(){
+  if(resizeRetryTimer)return;
+  resizeRetryTimer=setTimeout(function(){
+    resizeRetryTimer=null;resize2D();
+    if(typeof resize3D==='function')resize3D();
+  },120);
+}
+function gameCssSize(){
+  /* skutočná plocha hry je gamebox; visualViewport je len doplnok */
+  var r=gamebox.getBoundingClientRect?gamebox.getBoundingClientRect():null;
+  var w=Math.round((r&&r.width)||gamebox.clientWidth||window.innerWidth||0);
+  var h=Math.round((r&&r.height)||gamebox.clientHeight||window.innerHeight||0);
+  if(w<2||h<2){
+    var vv=window.visualViewport;
+    if(vv){w=Math.round(vv.width||w);h=Math.round(vv.height||h)}
+  }
+  return {w:w,h:h};
+}
 function resize2D(){
-  var vv=window.visualViewport;
-  var cssW=Math.round((vv&&vv.width)||gamebox.clientWidth||window.innerWidth);
-  var cssH=Math.round((vv&&vv.height)||gamebox.clientHeight||window.innerHeight);
-  if(!cssW||!cssH)return;
+  var size=gameCssSize(),cssW=size.w,cssH=size.h;
+  if(cssW<2||cssH<2){scheduleResizeRetry();return}
   var aspect=cssW/cssH,oldW=W,oldH=H;
   if(aspect>=1){H=600;W=Math.round(clamp(600*aspect,640,1100))}
   else{W=600;H=Math.round(clamp(600/aspect,760,1300))}
@@ -934,7 +955,7 @@ function resize2D(){
   viewScale=cssW/W;
   var bw=Math.round(cssW*viewDpr),bh=Math.round(cssH*viewDpr);
   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
-  canvas.style.width=cssW+'px';canvas.style.height=cssH+'px';
+  canvas.style.width='100%';canvas.style.height='100%';
   layoutEntities();remapWorld(oldW,oldH);
 }
 
@@ -1586,15 +1607,41 @@ function setObjective(t,s){
   }
   $('objSub').textContent=tr(s);setLevelBadge();
 }
-var wipeBusy=false;
+var wipeBusy=false,wipeGeneration=0,wipeTimers=[],wipePending=null;
+function clearWipeTimers(){wipeTimers.forEach(clearTimeout);wipeTimers=[]}
+function forceWipeOff(){
+  wipeGeneration++;clearWipeTimers();wipeBusy=false;
+  var w=$('wipe');if(w)w.classList.remove('on');
+  /* ak prechod ešte nestihol spustiť level, spusti ho teraz –
+     clona zmizne, ale akcia hráča sa nestratí */
+  var pending=wipePending;wipePending=null;
+  if(pending){try{pending()}catch(e){if(window.console)console.error(e)}}
+}
 function wipeTo(fn){
   if(reducedMotion||wipeBusy){fn();return}
-  wipeBusy=true;var w=$('wipe');w.classList.add('on');
-  setTimeout(function(){
+  wipeBusy=true;wipePending=fn;
+  var generation=++wipeGeneration,w=$('wipe');
+  w.classList.add('on');
+  function finish(){
+    if(generation!==wipeGeneration)return;
+    clearWipeTimers();w.classList.remove('on');wipeBusy=false;
+    var pending=wipePending;wipePending=null;
+    if(pending){try{pending()}catch(e){if(window.console)console.error(e)}}
+  }
+  wipeTimers.push(setTimeout(function(){
+    if(generation!==wipeGeneration)return;
+    wipePending=null;
     try{fn()}catch(e){if(window.console)console.error(e)}
-    setTimeout(function(){w.classList.remove('on');wipeBusy=false},180);
-  },460);
+    wipeTimers.push(setTimeout(finish,180));
+  },460));
+  /* watchdog: clona nikdy nesmie zostať nad hrou dlhšie než ~1,2 s,
+     ani keď prehliadač pozastaví časovače (pozadie/fullscreen) */
+  wipeTimers.push(setTimeout(finish,1200));
 }
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden)forceWipeOff();
+});
+window.addEventListener('pageshow',forceWipeOff);
 function setStage(name){
   var els=document.querySelectorAll('#lifeStrip .stage');
   for(var i=0;i<els.length;i++)els[i].classList.toggle('on',els[i].getAttribute('data-stage')===name);
@@ -2040,6 +2087,9 @@ if(window.visualViewport){
   window.visualViewport.addEventListener('resize',onViewportChange);
   window.visualViewport.addEventListener('scroll',onViewportChange);
 }
+if(window.ResizeObserver){
+  try{new ResizeObserver(function(){onViewportChange()}).observe(gamebox)}catch(e){}
+}
 
 
 /* ---------- filmové intro: hľadanie rodičov ---------- */
@@ -2227,7 +2277,7 @@ for(var qbi=0;qbi<qualityBtns.length;qbi++)(function(btn){
     for(var i=0;i<qualityBtns.length;i++)qualityBtns[i].classList.toggle('on',qualityBtns[i]===btn);
     if(threeReady&&renderer3){
       renderer3.setPixelRatio(Math.min(window.devicePixelRatio||1,settings.quality==='high'?1.5:1));
-      canvas3d.width=1;resize3D();
+      resize3D(true);
     }
   });
 })(qualityBtns[qbi]);
@@ -4211,10 +4261,32 @@ function buildDust3D(){
   dustPts.frustumCulled=false;scene3.add(dustPts);
 }
 
+var threeContextLost=false,threeRebuildAttempts=0,render3DFailures=0;
+function bindWebGLContextHandlers(){
+  if(canvas3d._contextHandlersBound)return;
+  canvas3d._contextHandlersBound=true;
+  canvas3d.addEventListener('webglcontextlost',function(e){
+    /* preventDefault dovolí prehliadaču kontext neskôr obnoviť;
+       dovtedy hra kreslí existujúcu 2D zálohu izby, nie čiernu plochu */
+    e.preventDefault();
+    threeContextLost=true;threeReady=false;canvas3d.hidden=true;
+    if(window.console)console.warn('WebGL context lost; using 2D fallback');
+  },false);
+  canvas3d.addEventListener('webglcontextrestored',function(){
+    threeContextLost=false;threeReady=false;
+    renderer3=null;scene3=null;camera3=null;
+    if(threeRebuildAttempts<3){
+      threeRebuildAttempts++;
+      ensure3D();
+    }
+  },false);
+}
 function ensure3D(){
   if(threeReady){canvas3d.hidden=scene!=='room';return true}
+  if(threeContextLost){canvas3d.hidden=true;return false}
   if(!window.THREE){canvas3d.hidden=true;return false}
   try{
+    bindWebGLContextHandlers();
     dotTex=softDotTexture();
     renderer3=new THREE.WebGLRenderer({canvas:canvas3d,antialias:true});
     renderer3.setPixelRatio(Math.min(window.devicePixelRatio||1,settings.quality==='high'?1.5:1));
@@ -4226,26 +4298,38 @@ function ensure3D(){
     if('outputColorSpace' in renderer3)renderer3.outputColorSpace=THREE.SRGBColorSpace;
     buildRoom3D();
     threeReady=true;applyTheme3D();
+    resize3D(true);
+    /* kontrola prvého renderu pred odhalením canvasu: stratený kontext
+       alebo nulový buffer nesmie skončiť ako čierna scéna s HUD */
+    var gl=renderer3.getContext?renderer3.getContext():null;
+    if(!gl||(gl.isContextLost&&gl.isContextLost()))
+      throw new Error('WebGL context unavailable');
+    if(camera3&&typeof camPos!=='undefined'&&camPos)camera3.position.copy(camPos);
+    if(camera3&&typeof camLook!=='undefined'&&camLook)camera3.lookAt(camLook);
+    renderer3.render(scene3,camera3);
+    if(!gl.drawingBufferWidth||!gl.drawingBufferHeight)
+      throw new Error('WebGL drawing buffer has zero size');
+    render3DFailures=0;
     canvas3d.hidden=scene!=='room';
-    resize3D();
     return true;
   }catch(e){
+    if(window.console)console.warn('3D unavailable; using 2D fallback',e);
     threeReady=false;canvas3d.hidden=true;
+    if(renderer3&&renderer3.dispose){try{renderer3.dispose()}catch(e2){}}
+    renderer3=null;scene3=null;camera3=null;
     return false;
   }
 }
-function resize3D(){
+function resize3D(force){
   if(!threeReady||!renderer3||!camera3)return;
-  var vv=window.visualViewport;
-  var w=Math.round((vv&&vv.width)||gamebox.clientWidth||window.innerWidth);
-  var h=Math.round((vv&&vv.height)||gamebox.clientHeight||window.innerHeight);
-  if(!w||!h)return;
+  var size=gameCssSize(),w=size.w,h=size.h;
+  if(w<2||h<2){scheduleResizeRetry();return}
   var pr=Math.min(window.devicePixelRatio||1,settings.quality==='high'?1.5:1);
   if(renderer3.getPixelRatio&&Math.abs(renderer3.getPixelRatio()-pr)>.01)
     renderer3.setPixelRatio(pr);
   var bw=Math.round(w*pr),bh=Math.round(h*pr);
-  if(canvas3d.width!==bw||canvas3d.height!==bh)renderer3.setSize(w,h,false);
-  canvas3d.style.width=w+'px';canvas3d.style.height=h+'px';
+  if(force||canvas3d.width!==bw||canvas3d.height!==bh)renderer3.setSize(w,h,false);
+  canvas3d.style.width='100%';canvas3d.style.height='100%';
   var aspect=w/h;
   if(Math.abs(camera3.aspect-aspect)>.001){
     camera3.aspect=aspect;camera3.updateProjectionMatrix();
@@ -4779,16 +4863,35 @@ function render3D(dt){
 
 
 /* ---------- hlavná slučka ---------- */
-var last=performance.now();
+var last=performance.now(),frameErrorLogged=false;
+function emergencyScene(){
+  /* posledná poistka: aj keby kreslenie scény zlyhalo, hráč nikdy
+     nesmie zostať s čiernou plochou a funkčným HUD */
+  try{
+    ctx.globalAlpha=1;
+    ctx.fillStyle=scene==='pond'?'#2e8fb5':'#16283f';
+    ctx.fillRect(0,0,scene==='pond'?W:960,scene==='pond'?H:600);
+    if(scene==='pond'){
+      ctx.fillStyle='#7fd4e8';ctx.fillRect(0,0,W,surfaceY());
+      ctx.fillStyle='#e3cf7d';ellipse(P.x,P.y,34,13);ctx.fill();
+      ctx.fillStyle='#10242e';ellipse(P.x+26,P.y-3,4,4);ctx.fill();
+    }
+  }catch(e){}
+}
 function frame(now){
   requestAnimationFrame(frame);
   var dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;
   var steps=Math.max(1,Math.min(6,Math.ceil(dt/(1/120)))),sdt=dt/steps;
-  for(var si=0;si<steps;si++){
-    if(mode==='larva')updateLarva(sdt);
-    else if(mode==='pupa')updatePupa(sdt);
-    else if(mode==='adult')updateAdult(sdt);
-    else break;
+  try{
+    for(var si=0;si<steps;si++){
+      if(mode==='larva')updateLarva(sdt);
+      else if(mode==='pupa')updatePupa(sdt);
+      else if(mode==='adult')updateAdult(sdt);
+      else break;
+    }
+  }catch(e){
+    if(!frameErrorLogged){frameErrorLogged=true;
+      if(window.console)console.error('Game update failed',e)}
   }
   // častice a nápisy
   particles=particles.filter(function(p){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=190*dt;return p.t<p.life});
@@ -4812,8 +4915,26 @@ function frame(now){
   }
   if(shake>0&&settings.shake){ctx.translate(rand(-shake,shake),rand(-shake,shake));shake*=Math.pow(.001,dt);if(shake<.3)shake=0}
   if(scene==='room'&&threeReady){
-    render3D(mode==='paused'?0:dt);
-  }else if(scene==='pond')drawPond();else drawRoom();
+    try{
+      render3D(mode==='paused'?0:dt);
+      render3DFailures=0;
+    }catch(e){
+      render3DFailures++;
+      if(window.console)console.error('3D render failed; using 2D fallback',e);
+      threeReady=false;canvas3d.hidden=true;
+      var cs2=Math.min(W/960,H/600);
+      ctx.translate((W-960*cs2)/2,(H-600*cs2)/2);ctx.scale(cs2,cs2);
+      try{drawRoom()}catch(e2){emergencyScene()}
+    }
+  }else{
+    try{
+      if(scene==='pond')drawPond();else drawRoom();
+    }catch(e){
+      if(!frameErrorLogged){frameErrorLogged=true;
+        if(window.console)console.error('Scene draw failed',e)}
+      emergencyScene();
+    }
+  }
   if(!(scene==='room'&&threeReady)){
     particles.forEach(function(p){
       ctx.globalAlpha=1-p.t/p.life;ctx.fillStyle=p.color;
