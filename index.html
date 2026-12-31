@@ -66,7 +66,8 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 #film{position:absolute;inset:0;z-index:2;pointer-events:none;
   background:linear-gradient(180deg,rgba(0,0,0,.28),transparent 18%,transparent 82%,rgba(0,0,0,.34))}
 
-/* ---------- HUD ---------- */
+/* ---------- HUD: jeden meraný stack, žiadne pevné top offsety ---------- */
+.hudStack{position:absolute;inset:0;z-index:10;pointer-events:none}
 .topbar{position:absolute;z-index:10;top:calc(12px + var(--safe-t));left:calc(14px + var(--safe-l));right:calc(14px + var(--safe-r));
   display:flex;align-items:flex-start;gap:10px;pointer-events:none}
 .objective{pointer-events:auto;max-width:min(470px,58vw);background:var(--glass);border:1px solid var(--line);
@@ -257,6 +258,50 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .skipbtn{display:block;margin:12px 0 0;background:none;border:none;color:#9fc0cb;font-weight:800;
   font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:6px 2px}
 .skipbtn[hidden]{display:none}
+/* zamknuté levely, potvrdenie, čierny koniec, príbehové titulky */
+.levelCard.locked{opacity:.55;cursor:not-allowed;filter:grayscale(.7)}
+.levelCard.locked:hover{transform:none;border-color:var(--line)}
+.levelCard .lockTag{display:inline-flex;align-items:center;gap:6px;color:#ffd23f;font-weight:900;
+  font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin-top:8px}
+.levelCard .doneTag{display:inline-flex;align-items:center;gap:6px;color:#3fd68f;font-weight:900;
+  font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin-top:8px}
+.levelMini.locked{opacity:.45;filter:grayscale(.8)}
+#confirmSheet{position:absolute;z-index:66;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:rgba(2,8,14,.82);backdrop-filter:blur(6px)}
+#confirmSheet[hidden]{display:none}
+#endScreen{position:absolute;inset:0;z-index:48;background:#000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;padding:24px;
+  padding-bottom:calc(24px + var(--safe-b));animation:fadeIn 1.2s both}
+#endScreen[hidden]{display:none}
+#endScreen .endOver{font-family:"Barlow Condensed",sans-serif;letter-spacing:.5em;font-weight:700;
+  color:#8faeb9;font-size:clamp(13px,2vw,18px);text-transform:uppercase}
+#endScreen h1{font-family:"Barlow Condensed",sans-serif;font-weight:800;text-transform:uppercase;
+  color:#fff;font-size:clamp(44px,9vw,104px);line-height:.95;margin:14px 0 10px}
+#endScreen h1 em{font-style:normal;color:var(--red)}
+#endStats{color:#c9dde6;font-weight:800;font-size:15px;line-height:1.7;max-width:620px}
+#endStats .ic{color:#ff8a96}
+#storyCaption{position:absolute;z-index:12;left:50%;transform:translateX(-50%);
+  bottom:calc(150px + var(--safe-b));width:min(760px,92vw);text-align:center;pointer-events:none;
+  font-size:clamp(17px,2.6vw,25px);font-weight:800;line-height:1.4;color:#fff;
+  text-shadow:0 2px 0 #000,0 6px 22px rgba(0,0,0,.9);animation:fadeIn .5s both}
+#storyCaption[hidden]{display:none}
+#storyCaption b{color:#ffd23f}
+#memoryCard{position:absolute;z-index:13;left:50%;transform:translateX(-50%);
+  bottom:calc(196px + var(--safe-b));background:rgba(6,22,34,.94);border:1px solid rgba(255,210,63,.55);
+  border-top:3px solid #ffd23f;color:#fff;padding:12px 20px;text-align:center;pointer-events:none;
+  box-shadow:var(--shadow);animation:cardIn .5s cubic-bezier(.2,.8,.25,1) both;max-width:92vw}
+#memoryCard[hidden]{display:none}
+#memoryCard b{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.14em;
+  font-size:19px;color:#ffd23f;display:block}
+#memoryCard span{font-weight:800;font-size:14px;color:#eaf6f8}
+/* ÚNIK: viditeľný cooldown ako výplň tlačidla + pulz pri nebezpečenstve */
+#dashBtn{overflow:hidden}
+#dashBtn::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:conic-gradient(rgba(2,10,16,.72) calc(var(--cool,0)*1turn),transparent 0)}
+#dashBtn.cooling{filter:grayscale(.55) brightness(.8)}
+#dashBtn.danger{animation:dashPulse .55s ease-in-out infinite;border-color:#ffd23f}
+@keyframes dashPulse{50%{transform:scale(1.09);box-shadow:0 0 0 9px rgba(255,210,63,.28)}}
+@media (prefers-reduced-motion:reduce){#dashBtn.danger{animation:none}}
 
 /* ---------- AAA menu / loading ---------- */
 #loadingScreen,#menuScreen{position:absolute;inset:0;z-index:40;overflow:hidden}
@@ -433,30 +478,33 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   .mainNav{margin-top:18px;max-width:none}
   .navBtn{font-size:31px;padding:9px 14px 9px 22px}
   .menuTag{font-size:14.5px}
-  .topbar{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;gap:6px}
-  .objective{max-width:calc(100vw - 182px);padding:6px 9px 7px;font-size:16px;line-height:1.02}
-  .objective small{font-size:10.5px;line-height:1.3;margin-top:2px;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* jeden meraný HUD stack: cieľ, aktuálny krok, jeden rad čipov.
+     Žiadny panel nemá vlastný pevný top offset. */
+  .hudStack{inset:auto;top:calc(8px + var(--safe-t));left:calc(8px + var(--safe-l));
+    right:calc(8px + var(--safe-r));display:flex;flex-direction:column;gap:6px}
+  .topbar{position:static;gap:6px}
+  .objective{flex:1 1 auto;min-width:0;max-width:none;padding:6px 9px 7px;font-size:17px;line-height:1.02}
+  .objective small{font-size:11px;line-height:1.25;margin-top:2px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
   #levelBadge{font-size:10.5px;letter-spacing:.08em;padding:1px 6px;margin-bottom:3px;
     max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
-  .hudBtns{gap:5px}
-  .iconBtn{width:38px;height:38px;font-size:16px}
-  /* bio-panel: len aktuálny krok, vpravo pod tlačidlami */
-  #bioPanel{top:calc(54px + env(safe-area-inset-top,0px));bottom:auto;right:8px;
-    width:min(192px,47vw);max-width:47vw;padding:6px 9px 7px}
-  #bioSvg{display:none;height:58px}#bioSub{display:none}
-  #bioPanel h3{font-size:12px;letter-spacing:.03em;margin:0;line-height:1.15}
-  #bioStages{font-size:11px;margin-top:3px;line-height:1.25}
-  #bioStages li{display:none;padding:1px 0}
+  .hudBtns{gap:5px;flex:0 0 auto}
+  .iconBtn{width:40px;height:40px;font-size:16px;position:relative}
+  .iconBtn::after{content:"";position:absolute;inset:-3px;border-radius:50%}
+  /* bio-panel: jeden slim pás s aktuálnym krokom cez celú šírku */
+  #bioPanel{position:static;width:auto;max-width:none;min-height:28px;max-height:30px;
+    padding:5px 9px;overflow:hidden}
+  #bioSvg{display:none}#bioSub{display:none}#bioPanel h3{display:none}
+  #bioStages{font-size:11.5px;margin:0;line-height:1.2}
+  #bioStages li{display:none;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #bioStages li.now{display:flex}
   #bioStages li i{flex-basis:15px;width:15px;height:15px;font-size:10px}
-  /* čipy: jeden kompaktný pás hore pod cieľom, nie stĺpec v strede */
-  .hud{top:calc(128px + env(safe-area-inset-top,0px));bottom:auto;left:8px;right:8px;
-    transform:none;max-width:none;justify-content:flex-start;gap:4px}
-  .chip{font-size:10.5px;padding:3px 7px;min-height:24px;gap:4px}
-  .bar{width:30px;height:8px}
-  #dayChip{display:none}
-  .chip:has(#scoreLabel){display:none}
+  /* čipy: jeden rad, nikdy sa nezalomí */
+  .hud{position:static;transform:none;width:100%;max-width:none;justify-content:flex-start;
+    gap:4px;flex-wrap:nowrap}
+  .chip{font-size:11px;padding:3px 7px;min-height:27px;gap:4px;min-width:0}
+  .bar{width:clamp(22px,8vw,34px);height:8px}
+  #dayChip,#scoreChip,#eggsChip{display:none}
   #bloodLabel,#energyLabel,#growthLabel,#eggsLabel,#timerLabel{display:none}
   #actionBtn{width:88px;height:88px;font-size:17px;right:10px;bottom:calc(12px + var(--safe-b))}
   #dashBtn{width:60px;height:60px;font-size:12px;right:24px;bottom:calc(108px + var(--safe-b))}
@@ -470,28 +518,32 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 }
 /* --- landscape na telefóne: nízka výška, všetko ešte menšie --- */
 @media (max-height:500px) and (orientation:landscape){
-  .topbar{top:calc(6px + env(safe-area-inset-top,0px));left:8px;right:8px;gap:6px}
-  .objective{max-width:40vw;padding:5px 9px 6px;font-size:16px;line-height:1.02}
+  .hudStack{inset:auto;top:calc(6px + var(--safe-t));left:calc(8px + var(--safe-l));
+    right:calc(8px + var(--safe-r));display:flex;flex-direction:column;gap:4px}
+  .topbar{position:static;gap:6px}
+  .objective{flex:1 1 auto;min-width:0;max-width:none;padding:5px 9px 6px;font-size:16px;line-height:1.02;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .objective small{display:none}
   #levelBadge{font-size:10px;letter-spacing:.08em;padding:1px 6px;margin-bottom:2px;
     max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
-  .hudBtns{gap:5px}
-  .iconBtn{width:34px;height:34px;font-size:15px}
-  #bioPanel{top:calc(48px + env(safe-area-inset-top,0px));bottom:auto;right:8px;
-    width:min(218px,30vw);max-width:30vw;padding:6px 9px 7px}
-  #bioSvg{display:none;height:58px}#bioSub{display:none}
-  #bioPanel h3{font-size:12px;letter-spacing:.03em;margin:0;line-height:1.15}
-  #bioStages{font-size:11px;margin-top:3px;line-height:1.25}
-  #bioStages li{display:none;padding:1px 0}
+  .hudBtns{gap:5px;flex:0 0 auto}
+  .iconBtn{width:36px;height:36px;font-size:15px;position:relative}
+  .iconBtn::after{content:"";position:absolute;inset:-4px;border-radius:50%}
+  #bioPanel{position:static;width:auto;max-width:none;min-height:24px;max-height:26px;
+    padding:4px 9px;overflow:hidden}
+  #bioSvg{display:none}#bioSub{display:none}#bioPanel h3{display:none}
+  #bioStages{font-size:11px;margin:0;line-height:1.2}
+  #bioStages li{display:none;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #bioStages li.now{display:flex}
   #bioStages li i{flex-basis:15px;width:15px;height:15px;font-size:10px}
-  .hud{top:auto;bottom:calc(6px + var(--safe-b));left:50%;right:auto;transform:translateX(-50%);
-    max-width:calc(100vw - 290px);justify-content:center;gap:4px;flex-wrap:nowrap}
-  .chip{font-size:10.5px;padding:3px 7px;min-height:24px;gap:4px}
+  .hud{position:static;transform:none;width:auto;max-width:none;justify-content:flex-start;
+    gap:4px;flex-wrap:nowrap}
+  .chip{font-size:10.5px;padding:3px 7px;min-height:24px;gap:4px;min-width:0}
   .bar{width:26px;height:8px}
-  #dayChip{display:none}
-  .chip:has(#scoreLabel){display:none}
+  #dayChip,#scoreChip,#eggsChip{display:none}
   #bloodLabel,#energyLabel,#growthLabel,#eggsLabel,#timerLabel{display:none}
+  #storyCaption{bottom:calc(96px + var(--safe-b))}
+  #memoryCard{bottom:calc(140px + var(--safe-b))}
   #actionBtn{width:76px;height:76px;font-size:16px;right:10px;bottom:calc(8px + var(--safe-b))}
   #dashBtn{width:54px;height:54px;font-size:11px;right:21px;bottom:calc(92px + var(--safe-b))}
   #joy{width:96px;height:96px;left:calc(10px + var(--safe-l));bottom:calc(8px + var(--safe-b))}
@@ -565,6 +617,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H4a3 3 0 0 0 3.4 3M17 5h3a3 3 0 0 1-3.4 3M12 14v3.5M8.5 20.5h7M12 17.5l-2 3h4z"/></symbol>
 <symbol id="i-spider" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="4"/><circle cx="12" cy="7.5" r="2.2"/><path d="M8.5 11 3.5 7M8 14H2.5M8.8 16.5 4 20.5M15.5 11l5-4M16 14h5.5M15.2 16.5 20 20.5"/></symbol>
 <symbol id="i-fish" viewBox="0 0 24 24"><path d="M3 12c3-4 7-6 10.5-6 3 0 5.5 2.4 7.5 6-2 3.6-4.5 6-7.5 6C10 18 6 16 3 12zM17.5 9.8h.01M6.5 9.5c1.2 1.6 1.2 3.4 0 5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7M12 14.5v2.2"/></symbol>
+<symbol id="i-firefly" viewBox="0 0 24 24"><path d="M12 15 5.5 5M12 15 9 3.5M12 15V2.8M12 15l3-11.5M12 15l6.5-10M12 15l-7.5-3M12 15l7.5-3"/><circle cx="12" cy="17.5" r="2.6"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5"/></symbol>
 </defs></svg>
 <div class="wrap">
   <div class="gamebox" id="gamebox">
@@ -574,6 +629,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div id="film" aria-hidden="true"></div>
     <div id="wipe" aria-hidden="true"><svg class="ic wipeIc"><use href="#i-mosq"/></svg></div>
 
+    <div class="hudStack" id="hudStack">
     <div class="topbar">
       <div class="objective">
         <span id="levelBadge">LEVEL 1 · JAZIERKO</span>
@@ -656,11 +712,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <span class="chip" id="bloodChip"><svg class="ic fill" aria-hidden="true"><use href="#i-drop"/></svg> <span id="bloodLabel">Krv</span> <span class="bar"><i id="bloodFill"></i></span><span id="bloodNum">0%</span></span>
       <span class="chip" id="energyChip"><svg class="ic fill" aria-hidden="true"><use href="#i-bolt"/></svg> <span id="energyLabel">Energia</span> <span class="bar"><i id="energyFill"></i></span><span id="energyNum">100%</span></span>
       <span class="chip" id="growthChip" hidden><svg class="ic " aria-hidden="true"><use href="#i-leaf"/></svg> <span id="growthLabel">Rast</span> <span class="bar"><i id="growthFill"></i></span><span id="growthNum">0/5</span></span>
-      <span class="chip"><svg class="ic " aria-hidden="true"><use href="#i-egg"/></svg> <span id="eggsLabel">Vajíčka</span>: <span id="eggsNum">0</span></span>
-      <span class="chip"><svg class="ic fill" aria-hidden="true"><use href="#i-star"/></svg> <span id="scoreLabel">Skóre</span>: <span id="scoreNum">0</span></span>
+      <span class="chip" id="eggsChip" hidden><svg class="ic " aria-hidden="true"><use href="#i-egg"/></svg> <span id="eggsLabel">Vajíčka</span>: <span id="eggsNum">0</span></span>
+      <span class="chip" id="scoreChip"><svg class="ic fill" aria-hidden="true"><use href="#i-star"/></svg> <span id="scoreLabel">Skóre</span>: <span id="scoreNum">0</span></span>
       <span class="chip" id="timerChip" hidden><svg class="ic " aria-hidden="true"><use href="#i-sunrise"/></svg> <span id="timerLabel">Do úsvitu</span>: <span id="timerNum">1:40</span></span>
     </div>
+    </div>
 
+    <div id="storyCaption" hidden aria-live="polite"></div>
+    <div id="memoryCard" hidden><b id="memoryTitle"></b><span id="memoryBody"></span></div>
     <div id="targetMark" hidden aria-hidden="true"><span id="targetIcon"><svg class="ic fill" aria-hidden="true"><use href="#i-drop"/></svg></span></div>
     <div id="joy" hidden aria-hidden="true"><div id="joyKnob"></div></div>
     <button id="dashBtn" type="button" hidden><svg class="ic " aria-hidden="true"><use href="#i-wind"/></svg><br><span data-i18n="dash">ÚNIK</span></button>
@@ -674,9 +733,32 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         <div class="stats" id="ovStats" hidden></div>
         <div class="ovBtns">
           <button class="btn primary" id="ovBtn" type="button">Pokračovať</button>
+          <button class="btn" id="ovBtn3" type="button" hidden>Reštart levelu</button>
           <button class="btn" id="ovBtn2" type="button" hidden>Menu</button>
         </div>
-        <button class="skipbtn" id="ovSkipBtn" type="button" hidden>Preskočiť na dospelého komára v 3D</button>
+      </div>
+    </div>
+
+    <!-- ČIERNY KONIEC KAPITOLY -->
+    <section id="endScreen" hidden aria-label="To be continued">
+      <div class="endOver">SIX STYLETS</div>
+      <h1 id="endTitle">Pokračovanie <em>čoskoro</em></h1>
+      <div id="endStats"></div>
+      <div class="ovBtns" style="justify-content:center">
+        <button class="btn primary" id="endMenuBtn" type="button">Menu</button>
+        <button class="btn" id="endReplayBtn" type="button">Prehrať level znova</button>
+      </div>
+    </section>
+
+    <!-- POTVRDENIE PREPÍSANIA ULOŽENIA -->
+    <div id="confirmSheet" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="card">
+        <h1 id="confirmTitle" style="font-size:clamp(30px,5vw,42px)">Nová hra?</h1>
+        <p id="confirmText"></p>
+        <div class="ovBtns">
+          <button class="btn primary" id="confirmYes" type="button">Prepísať a začať od začiatku</button>
+          <button class="btn" id="confirmNo" type="button">Zrušiť</button>
+        </div>
       </div>
     </div>
 
@@ -795,6 +877,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
               <button type="button" data-quality="balanced" data-i18n="balanced">Vyvážená</button>
               <button type="button" data-quality="high" class="on" data-i18n="high">Vysoká</button>
             </div></div>
+          <div class="setRow"><div><b data-i18n="sensitivity">Citlivosť ovládania</b><small data-i18n="sensitivitySub">Ako silno joystick reaguje na malý ťah palca.</small></div>
+            <div class="seg" id="sensSeg">
+              <button type="button" data-sens="0.75" data-i18n="sensLow">Jemná</button>
+              <button type="button" data-sens="1" class="on" data-i18n="normal">Normálna</button>
+              <button type="button" data-sens="1.3" data-i18n="sensHigh">Rýchla</button>
+            </div></div>
+          <div class="setRow" id="trailRow" hidden><div><b data-i18n="trail">Svetelná stopa</b><small data-i18n="trailSub">Jemné svetielka za krídlami pri úniku.</small></div>
+            <button class="toggle" id="setTrail" type="button" aria-pressed="true" aria-label="Light trail"></button></div>
           <div class="panelBtns">
             <button class="btn primary" data-close-panel type="button" data-i18n="done">Hotovo</button>
             <button class="btn" id="settingsFsBtn" type="button"><svg class="ic " aria-hidden="true"><use href="#i-fs"/></svg> Fullscreen</button>
@@ -891,7 +981,7 @@ var $=function(id){return document.getElementById(id)};
 function icon(name,cls){return '<svg class="ic '+(cls||'')+'" aria-hidden="true"><use href="#i-'+name+'"/></svg>'}
 var overlay=$('overlay'),ovTitle=$('ovTitle'),ovText=$('ovText'),ovRules=$('ovRules'),
     ovStats=$('ovStats'),ovBtn=$('ovBtn'),actionBtn=$('actionBtn'),
-    ovSkipBtn=$('ovSkipBtn'),joyEl=$('joy'),joyKnob=$('joyKnob'),dashBtn=$('dashBtn'),
+    joyEl=$('joy'),joyKnob=$('joyKnob'),dashBtn=$('dashBtn'),
     gamebox=$('gamebox'),canvas3d=$('game3d');
 
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
@@ -1036,7 +1126,7 @@ function musicTarget(){
 }
 function musicIntensity(){
   if(mode==='paused')return .12;
-  if(mode==='over')return .14;
+  if(mode==='dead')return .14;
   if(mode==='between'||mode==='transform')return .34;
   if(scene==='pond')return mode==='pupa'?.36:.3;
   var v=.48;
@@ -1165,15 +1255,102 @@ var suckBlend=0, layBlend=0, wasSucking=false, bitePt=null, weltAmt=0,
 
 /* ---------- jazyk, nastavenia, levely, menu ---------- */
 var lang='sk';
-var settings={sound:true,music:true,vib:true,shake:true,bio:true,autoFs:true,difficulty:'normal',quality:'high'};
+var settings={sound:true,music:true,vib:true,shake:true,bio:true,autoFs:true,difficulty:'normal',quality:'high',sensitivity:1,trail:true};
 var currentLevel=1, requiredBlood=60, runStarted=false, menuReturnMode=null, bioKey='';
+/* ===== normálna herná logika: sekvenčné odomykanie, checkpointy,
+   respawn tam, kde hráč skončil, uloženie po reloadnutí =====
+   Kapitola má 3 hrateľné levely; 4–5 sú zamknuté „čoskoro“.
+   Uloženie je v localStorage (GitHub Pages), v sandboxe s try/catch
+   fallbackom na reláciu – hra nikdy nespadne kvôli úložisku. */
+var MAX_PLAYABLE=3;
+var save={v:1,unlocked:1,completed:[],checkpoint:null,score:0,best:0,deaths:0,
+  bites:0,dodges:0,finished:false,parentsFireflies:false};
+var sessionCheckpoint=null,isReplay=false,levelStage=0,deathsThisLevel=0,
+    levelStartTime=0,assistLevel=0,pendingCineEnd=null,langChosen=false;
+var escapeState='none',escapeT=0,escapeDir={x:-1,y:-1},escapeFromFeeding=false,
+    dashQueuedUntil=0,dashBufferDir=null,roomRevealT=0;
+var firefly={state:'idle',charge:0,t:0,points:null,targets:null,mat:null,shown:false};
+function storeGet(k){try{var v=window.localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
+function storeSet(k,v){try{window.localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function persistSave(){
+  save.score=Math.round(score);save.best=Math.max(save.best||0,Math.round(score));
+  save.bites=bites;save.dodges=dodges;
+  storeSet('six-stylets-save-v1',save);
+}
+function persistSettings(){storeSet('six-stylets-settings-v1',settings)}
+function persistLang(){storeSet('six-stylets-lang-v1',{lang:lang})}
+function loadPersisted(){
+  var s=storeGet('six-stylets-save-v1');
+  if(s&&s.v===1){
+    save.unlocked=clamp(Math.round(s.unlocked)||1,1,MAX_PLAYABLE);
+    save.completed=Array.isArray(s.completed)?s.completed.filter(function(n){return n>=1&&n<=MAX_PLAYABLE}):[];
+    save.checkpoint=(s.checkpoint&&s.checkpoint.level>=1&&s.checkpoint.level<=MAX_PLAYABLE)?s.checkpoint:null;
+    save.score=+s.score||0;save.best=+s.best||0;save.deaths=+s.deaths||0;
+    save.bites=+s.bites||0;save.dodges=+s.dodges||0;
+    save.finished=!!s.finished;save.parentsFireflies=!!s.parentsFireflies;
+    /* odomknutie sa odvodzuje z dokončených levelov, neverí sa slepo */
+    var hi=save.completed.length?Math.max.apply(null,save.completed):0;
+    save.unlocked=clamp(Math.max(save.unlocked,Math.min(hi+1,MAX_PLAYABLE)),1,MAX_PLAYABLE);
+    if(save.finished)save.unlocked=MAX_PLAYABLE;
+    score=save.score;bestScore=save.best;bites=save.bites;dodges=save.dodges;
+  }
+  var st=storeGet('six-stylets-settings-v1');
+  if(st&&typeof st==='object'){
+    ['sound','music','vib','shake','bio','autoFs','trail'].forEach(function(k){
+      if(typeof st[k]==='boolean')settings[k]=st[k]});
+    if(['easy','normal','hard'].indexOf(st.difficulty)>=0)settings.difficulty=st.difficulty;
+    if(['balanced','high'].indexOf(st.quality)>=0)settings.quality=st.quality;
+    if(+st.sensitivity>=.5&&+st.sensitivity<=1.6)settings.sensitivity=+st.sensitivity;
+  }
+  var lg=storeGet('six-stylets-lang-v1');
+  if(lg&&(lg.lang==='sk'||lg.lang==='en')){lang=lg.lang;langChosen=true}
+}
+function hasProgress(){
+  return save.finished||save.completed.length>0||save.unlocked>1||!!save.checkpoint;
+}
+function levelUnlocked(n){return n>=1&&n<=MAX_PLAYABLE&&n<=save.unlocked}
+function completeLevel(n){
+  if(save.completed.indexOf(n)<0)save.completed.push(n);
+  if(n<MAX_PLAYABLE)save.unlocked=Math.max(save.unlocked,n+1);
+  if(n>=MAX_PLAYABLE)save.finished=true;
+  persistSave();buildLevelCards();updateContinue();
+}
+function snapshotCheckpoint(stage){
+  return {level:currentLevel,stage:stage||0,
+    x:clamp(P.x/Math.max(1,W),0,1),y:clamp(P.y/Math.max(1,H),0,1),
+    blood:Math.round(P.blood),energy:Math.round(Math.max(60,P.energy)),
+    eaten:P.eaten,pupa:Math.round(pupa.progress),score:Math.round(score),
+    deaths:save.deaths,ts:Date.now()};
+}
+function setCheckpoint(stage,force){
+  levelStage=Math.max(levelStage,stage||0);
+  var snap=snapshotCheckpoint(stage);
+  if(!force&&sessionCheckpoint&&sessionCheckpoint.level===currentLevel&&
+     sessionCheckpoint.stage>(stage||0))return;
+  sessionCheckpoint=snap;
+  if(!isReplay){save.checkpoint=snap;persistSave()}
+  updateContinue();
+}
+function checkpointLabel(cp){
+  if(!cp)return '';
+  var d=LEVELS[cp.level-1];
+  var name=d?(lang==='en'?d.en:d.sk):'';
+  return (lang==='en'?'Level ':'Level ')+cp.level+' · '+name;
+}
+function iconTextCheckpoint(){return lang==='en'?'Checkpoint':'Checkpoint'}
+function showCaption(html,ms){
+  var c=$('storyCaption');if(!c)return;
+  c.innerHTML=html;c.hidden=false;
+  clearTimeout(showCaption._t);
+  showCaption._t=setTimeout(function(){c.hidden=true},ms||4200);
+}
 var pupa={progress:0,pulse:0};
 var STR={
-sk:{dash:'ÚNIK',tagline:'Od vajíčka na hladine až po nočný lov. Každý level je iný svet — a každé cicanie je presná biológia.',
-newGame:'Nová hra',newGameSub:'Začni ako larva v jazierku',continue:'Pokračovať',levels:'Levely',levelsSub:'5 odlišných fáz života',
+sk:{dash:'ÚNIK',tagline:'Príbeh jednej samičky: jazero, kukla, svetlo v okne a prvá miestnosť. Levely sa odomykajú pekne po poradí.',
+newGame:'Nová hra',newGameSub:'Začni ako larva v jazierku',continue:'Pokračovať',levels:'Levely',levelsSub:'Odomykajú sa po poradí',
 settings:'Nastavenia',settingsSub:'Jazyk, zvuk, obtiažnosť a kvalita',how:'Ako hrať',howSub:'Ovládanie a biológia cicania',repo:'Repozitár',
-showTitle:'Jeden život. Päť svetov.',showText:'Jazierko, kukla na hladine, prvý let v spálni, lov krvi v obývačke a vajíčka pred úsvitom. Pri cicaní uvidíš žily, kapiláru, sliny proti zrážaniu aj nafukujúce sa bruško.',
-levelsTitle:'Levely života',levelsLead:'Každý level má iné prostredie, cieľ aj mechaniku. Môžeš si vybrať ktorýkoľvek.',back:'Späť',
+showTitle:'Jeden život. Jedna cesta.',showText:'Vajíčko a larva v jazierku, kukla na hladine, let za svetlom cez okno a prvá spálňa, kde sa naučíš cicať krv. Ďalšie miestnosti prídu neskôr.',
+levelsTitle:'Levely života',levelsLead:'Príbeh ide pekne od začiatku. Ďalší level sa odomkne, až keď dokončíš predchádzajúci.',back:'Späť',
 settingsLead:'Uprav si hru podľa seba. Zmeny platia okamžite.',language:'Jazyk',sound:'Zvuk a bzučanie',music:'Adaptívna hudba',musicSub:'Soundtrack reaguje na cicanie, svrbenie a nebezpečenstvo.',
 soundSub:'Krídla samičky kmitajú stovky ráz za sekundu.',vibration:'Vibrácie',vibrationSub:'Krátke zavibrovanie, keď človeka začne svrbieť.',
 shake:'Otras kamery',shakeSub:'Pri plesknutí a zásahu.',bioNotes:'Biologické poznámky',
@@ -1181,11 +1358,11 @@ bioNotesSub:'Anatómia cicania, žily, kapilára a pupenec počas hry.',autoFs:'
 autoFsSub:'Nová hra sa pokúsi otvoriť na celú obrazovku.',difficulty:'Obtiažnosť',
 difficultySub:'Rýchlosť ruky, energia a čas do úsvitu.',easy:'Ľahká',normal:'Normálna',hard:'Ťažká',
 quality:'Kvalita grafiky',qualitySub:'Rozlíšenie 3D scény.',balanced:'Vyvážená',high:'Vysoká',done:'Hotovo',
-helpLead:'Preži celý životný cyklus: vajíčko, larva, kukla, dospelá samička a nové vajíčka.',
-controlsTitle:'Ovládanie',controlsText:'Joystick vľavo dole (alebo WASD / šípky) = pohyb, krátky ťuk na vodu = larva dopláva sama. Drž medzerník alebo červené tlačidlo = cicať krv, premieňať sa a klásť vajíčka. Shift / ÚNIK = rýchly odlet. P = pauza, F = fullscreen.',
+helpLead:'Preži začiatok života: vajíčko, larva, kukla, let za svetlom a prvé cicanie krvi v spálni.',
+controlsTitle:'Ovládanie',controlsText:'Joystick vľavo dole (alebo WASD / šípky) = pohyb, krátky ťuk na vodu = larva dopláva sama. Drž medzerník alebo červené tlačidlo = cicať krv a premieňať sa. Jedno ťuknutie na ÚNIK (Shift/E) = okamžitý únik, aj počas cicania. P = pauza, F = fullscreen.',
 feedingTitle:'Cicanie podľa biológie',feedingText:'Pošva sosáka (labium) sa ohne dozadu a do kože vojde šesť styletov. Sliny bránia zrážaniu krvi, stylety hľadajú kapiláru a krv prúdi do rozťahujúceho sa bruška. Svrbenie a pupenec spôsobuje histamín.',
 larvaTitle:'Larva a kukla',larvaText:'Larva filtruje riasy a mikroorganizmy a dýcha sifónom pri hladine. Kukla nežerie, dýcha dvoma trúbkami a vo vnútri sa úplne prestavia na dospelého komára.',
-dangerTitle:'Nebezpečenstvá',dangerText:'Plesknutie rukou, elektrická lampa, pavúk, prievan od ventilátora, hlad a svitanie. Nektár z kvetov dodáva energiu samičke aj samčekovi.',
+dangerTitle:'Nebezpečenstvá',dangerText:'V prvej miestnosti je jediné nebezpečenstvo: spiaci človek. Keď sa pohne a svrbí ho, ťukni ÚNIK a odleť. Po smrti pokračuješ od posledného checkpointu.',
 blood:'Krv',energy:'Energia',growth:'Rast',eggs:'Vajíčka',score:'Skóre',dawn:'Do úsvitu',pond:'Jazierko',night:'Noc',
 suck:'SAŤ<br>KRV',lay:'KLÁSŤ<br>VAJÍČKA',emerge:'PREMENA',level:'LEVEL',
 noRun:'Zatiaľ žiadna rozohraná hra',resumeRun:'Vrátiť sa do rozohranej hry',menu:'Menu',
@@ -1193,12 +1370,12 @@ bioFeedTitle:'Anatómia <span>cicania</span>',bioFeedSub:'Šesť styletov, sliny
 bioLarvaTitle:'Anatómia <span>larvy</span>',bioLarvaSub:'Filtrácia potravy a dýchanie sifónom.',
 bioPupaTitle:'Premena <span>kukly</span>',bioPupaSub:'Kukla nežerie. Vnútri vzniká dospelý komár.',
 bioAdultTitle:'Hľadanie <span>hostiteľa</span>',bioAdultSub:'CO₂, teplo, pach kože a vlhkosť.',
-loading:'Načítava sa život komára…',ready:'Pripravené',story:'Príbeh',skip:'Preskočiť',next:'Ďalej',begin:'Začať hru',chapter:'Kapitola'},
-en:{dash:'ESCAPE',tagline:'From an egg on the water surface to the night hunt. Every level is a different world — and every feed is precise biology.',
-newGame:'New Game',newGameSub:'Begin as a larva in the pond',continue:'Continue',levels:'Levels',levelsSub:'5 distinct stages of life',
+sensitivity:'Citlivosť ovládania',sensitivitySub:'Ako silno joystick reaguje na malý ťah palca.',sensLow:'Jemná',sensHigh:'Rýchla',trail:'Svetelná stopa',trailSub:'Jemné svetielka za krídlami pri úniku.',locked:'Zamknuté',lockedSub:'Najprv dokonči predchádzajúce levely',comingSoon:'Čoskoro',completed:'Dokončené',replay:'Prehrať znova',play:'Hrať',restartLevel:'Reštart levelu',restartSure:'Naozaj reštartovať level?',checkpoint:'Checkpoint',respawn:'Pokračovať od checkpointu',loading:'Načítava sa život komára…',ready:'Pripravené',story:'Príbeh',skip:'Preskočiť',next:'Ďalej',begin:'Začať hru',chapter:'Kapitola'},
+en:{dash:'ESCAPE',tagline:'One female, one journey: the lake, the pupa, a lit window and the first room. Levels unlock in story order.',
+newGame:'New Game',newGameSub:'Begin as a larva in the pond',continue:'Continue',levels:'Levels',levelsSub:'Unlocked in story order',
 settings:'Settings',settingsSub:'Language, sound, difficulty and quality',how:'How to Play',howSub:'Controls and feeding biology',repo:'Repository',
-showTitle:'One life. Five worlds.',showText:'The pond, a pupa at the surface, first flight in a bedroom, a blood hunt in the living room and eggs before dawn. While feeding you will see veins, a capillary, anticoagulant saliva and the swelling abdomen.',
-levelsTitle:'Levels of a Life',levelsLead:'Every level has a different place, goal and mechanic. Choose any of them.',back:'Back',
+showTitle:'One life. One journey.',showText:'Egg and larva in the pond, a pupa at the surface, a flight toward the light through the window, and the first bedroom where you learn to feed. More rooms come later.',
+levelsTitle:'Levels of a Life',levelsLead:'The story goes in order. The next level unlocks when you finish the previous one.',back:'Back',
 settingsLead:'Make the game yours. Changes apply immediately.',language:'Language',sound:'Sound & buzzing',music:'Adaptive music',musicSub:'The soundtrack reacts to feeding, itching and danger.',
 soundSub:'A female mosquito beats her wings hundreds of times per second.',vibration:'Vibration',vibrationSub:'A short buzz when the human starts to itch.',
 shake:'Camera shake',shakeSub:'On slaps and hits.',bioNotes:'Biology notes',
@@ -1206,11 +1383,11 @@ bioNotesSub:'Feeding anatomy, veins, capillary and welt during play.',autoFs:'Fu
 autoFsSub:'New Game will try to open fullscreen.',difficulty:'Difficulty',
 difficultySub:'Hand speed, energy and time until dawn.',easy:'Easy',normal:'Normal',hard:'Hard',
 quality:'Graphics quality',qualitySub:'3D scene resolution.',balanced:'Balanced',high:'High',done:'Done',
-helpLead:'Survive the full life cycle: egg, larva, pupa, adult female and new eggs.',
-controlsTitle:'Controls',controlsText:'Joystick bottom-left (or WASD / arrows) = move, a short tap on the water sends the larva swimming. Hold Space or the red button = feed, metamorphose and lay eggs. Shift / ESCAPE = dash away. P = pause, F = fullscreen.',
+helpLead:'Survive the beginning of a life: egg, larva, pupa, a flight toward the light and the first blood feed.',
+controlsTitle:'Controls',controlsText:'Joystick bottom-left (or WASD / arrows) = move, a short tap on the water sends the larva swimming. Hold Space or the red button = feed and metamorphose. One tap on ESCAPE (Shift/E) = instant escape, even while feeding. P = pause, F = fullscreen.',
 feedingTitle:'Feeding, by biology',feedingText:'The proboscis sheath (labium) bends back and six stylets enter the skin. Saliva stops blood clotting, the stylets find a capillary and blood flows into the stretching abdomen. Histamine causes the itch and welt.',
 larvaTitle:'Larva & pupa',larvaText:'The larva filters algae and microorganisms and breathes through a siphon at the surface. The pupa does not feed, breathes through two trumpets and rebuilds itself into an adult mosquito.',
-dangerTitle:'Dangers',dangerText:'A slapping hand, electric zapper, spider, fan draught, hunger and sunrise. Flower nectar gives energy to females and males alike.',
+dangerTitle:'Dangers',dangerText:'In the first room there is one danger: the sleeping human. When he stirs and itches, tap ESCAPE and fly away. Death returns you to your last checkpoint.',
 blood:'Blood',energy:'Energy',growth:'Growth',eggs:'Eggs',score:'Score',dawn:'Until dawn',pond:'Pond',night:'Night',
 suck:'FEED<br>BLOOD',lay:'LAY<br>EGGS',emerge:'EMERGE',level:'LEVEL',
 noRun:'No run in progress yet',resumeRun:'Return to your run',menu:'Menu',
@@ -1218,28 +1395,28 @@ bioFeedTitle:'Feeding <span>anatomy</span>',bioFeedSub:'Six stylets, saliva, a c
 bioLarvaTitle:'Larva <span>anatomy</span>',bioLarvaSub:'Filter feeding and siphon breathing.',
 bioPupaTitle:'Pupa <span>metamorphosis</span>',bioPupaSub:'The pupa does not feed. An adult forms inside.',
 bioAdultTitle:'Finding a <span>host</span>',bioAdultSub:'CO₂, heat, skin odour and moisture.',
-loading:'Loading a mosquito life…',ready:'Ready',story:'Story',skip:'Skip',next:'Next',begin:'Begin',chapter:'Chapter'}};
+sensitivity:'Control sensitivity',sensitivitySub:'How strongly the joystick reacts to a small thumb movement.',sensLow:'Gentle',sensHigh:'Fast',trail:'Light trail',trailSub:'Soft lights behind your wings when you escape.',locked:'Locked',lockedSub:'Finish the previous levels first',comingSoon:'Coming soon',completed:'Completed',replay:'Replay',play:'Play',restartLevel:'Restart level',restartSure:'Really restart the level?',checkpoint:'Checkpoint',respawn:'Continue from checkpoint',loading:'Loading a mosquito life…',ready:'Ready',story:'Story',skip:'Skip',next:'Next',begin:'Begin',chapter:'Chapter'}};
 var LEVELS=[
 {n:1,sk:'Vajíčko a larva',en:'Egg & Larva',placeSk:'Jazierko · ráno',placeEn:'Pond · morning',
- descSk:'Ľahký úvod. Filtruj 5 rias, dýchaj sifónom pri hladine a vyhni sa rybe.',
- descEn:'An easy intro. Filter 5 algae, breathe through your siphon and avoid the fish.',
+ descSk:'Začiatok príbehu. Filtruj 5 rias, dýchaj sifónom pri hladine a vyhni sa rybe.',
+ descEn:'The story begins. Filter 5 algae, breathe through your siphon and avoid the fish.',
  bioSk:'4 larválne štádiá (instary) a zvliekanie kože.',bioEn:'4 larval instars and moulting.'},
-{n:2,sk:'Kukla',en:'The Pupa',placeSk:'Hladina · západ slnka',placeEn:'Surface · sunset',
- descSk:'Drž sa pri hladine a podrž PREMENA. Kukla praskne a vylezie dospelá samička.',
- descEn:'Stay at the surface and hold EMERGE. The pupal case splits and the adult climbs out.',
+{n:2,sk:'Kukla a svetlo',en:'Pupa & the Light',placeSk:'Jazero · západ slnka',placeEn:'Lake · sunset',
+ descSk:'Vykukli sa pri jazere. Potom nasleduj svetlo domu až k pootvorenému oknu.',
+ descEn:'Emerge at the lake. Then follow the house light to the half-open window.',
  bioSk:'Kukla nežerie, dýcha dvoma trúbkami.',bioEn:'The pupa does not feed; it breathes through two trumpets.'},
-{n:3,sk:'Prvý let',en:'First Flight',placeSk:'Spálňa · 3D noc',placeEn:'Bedroom · 3D night',
- descSk:'Third-person let za komárom. Nektár, prvé pristátie na ruke a cicanie na 60 %.',
- descEn:'Third-person flight behind the mosquito. Nectar, a first landing and feeding to 60%.',
+{n:3,sk:'Prvá miestnosť',en:'The First Room',placeSk:'Spálňa · noc',placeEn:'Bedroom · night',
+ descSk:'Veľká spálňa, spiaci človek. Tu sa naučíš nájsť hostiteľa, pristáť a cicať krv.',
+ descEn:'A large bedroom, a sleeping human. Learn to find the host, land and feed.',
  bioSk:'Samička hľadá CO₂, teplo a pach kože.',bioEn:'The female tracks CO₂, heat and skin odour.'},
-{n:4,sk:'Lov krvi',en:'Blood Hunt',placeSk:'Obývačka · 3D noc',placeEn:'Living room · 3D night',
- descSk:'Teplejšia miestnosť, rýchlejšia ruka a silnejší prievan. Potrebuješ 70 % krvi.',
- descEn:'A warmer room, a faster hand and stronger draughts. You need 70% blood.',
- bioSk:'Sliny obsahujú látky proti zrážaniu krvi.',bioEn:'Saliva contains anticoagulant compounds.'},
-{n:5,sk:'Vajíčka pred úsvitom',en:'Eggs Before Dawn',placeSk:'Terasa · svitanie',placeEn:'Terrace · dawn',
- descSk:'Posledná šanca: 80 % krvi, krátky čas a všade nebezpečenstvá. Potom plť vajíčok na vode.',
- descEn:'Last chance: 80% blood, little time and danger everywhere. Then an egg raft on the water.',
- bioSk:'Plť môže mať 100–300 vajíčok.',bioEn:'An egg raft can hold 100–300 eggs.'}];
+{n:4,sk:'Ďalšia miestnosť',en:'The Next Room',placeSk:'Čoskoro',placeEn:'Coming soon',
+ descSk:'Príbeh bude pokračovať v ďalšej časti domu.',
+ descEn:'The story will continue deeper into the house.',
+ bioSk:'Pokračovanie čoskoro.',bioEn:'To be continued.'},
+{n:5,sk:'Návrat k vode',en:'Return to the Water',placeSk:'Čoskoro',placeEn:'Coming soon',
+ descSk:'Až neskôr: krv sa premení a život sa vráti k vode.',
+ descEn:'Later: blood becomes new life back at the water.',
+ bioSk:'Pokračovanie čoskoro.',bioEn:'To be continued.'}];
 var TRANS_EN={
 ' Si larva: zjedz len 5 rias':'You are a larva: eat just 5 algae',
 'Krátky úvod — potom si dospelý komár v 3D. Ryba je pomalá, neboj sa.':'A short intro — then you are an adult mosquito in 3D. The fish is slow.',
@@ -1283,20 +1460,41 @@ function L(key){return STR[lang][key]||key}
 function levelDef(){return LEVELS[currentLevel-1]||LEVELS[0]}
 function setLevelBadge(){
   var d=levelDef();
-  $('levelBadge').textContent=L('level')+' '+d.n+' · '+(lang==='en'?d.placeEn:d.placeSk);
+  /* kompaktný badge: miesto, nie trikrát číslo levelu */
+  $('levelBadge').textContent=(lang==='en'?d.placeEn:d.placeSk).toUpperCase();
 }
 function buildLevelCards(){
-  var strip=$('levelStrip'),grid=$('levelGrid');strip.innerHTML='';grid.innerHTML='';
+  var strip=$('levelStrip'),grid=$('levelGrid');if(!strip||!grid)return;
+  strip.innerHTML='';grid.innerHTML='';
   LEVELS.forEach(function(d){
-    var mini=document.createElement('div');mini.className='levelMini';
-    mini.innerHTML='<b>0'+d.n+'</b><span>'+(lang==='en'?d.en:d.sk)+'</span><small>'+
-      (lang==='en'?d.placeEn:d.placeSk)+'</small>';
+    var unlocked=levelUnlocked(d.n),done=save.completed.indexOf(d.n)>=0;
+    var mini=document.createElement('div');
+    mini.className='levelMini'+(unlocked?'':' locked');
+    mini.innerHTML='<b>0'+d.n+'</b><span>'+(unlocked?(lang==='en'?d.en:d.sk):L('locked'))+'</span><small>'+
+      (unlocked?(lang==='en'?d.placeEn:d.placeSk):(d.n>MAX_PLAYABLE?L('comingSoon'):L('lockedSub')))+'</small>';
     strip.appendChild(mini);
-    var card=document.createElement('button');card.type='button';card.className='levelCard';
-    card.innerHTML='<div class="num">0'+d.n+'</div><div class="place">'+(lang==='en'?d.placeEn:d.placeSk)+
-      '</div><h3>'+(lang==='en'?d.en:d.sk)+'</h3><p>'+(lang==='en'?d.descEn:d.descSk)+
-      '</p><p class="bio">'+icon('dna')+' '+(lang==='en'?d.bioEn:d.bioSk)+'</p>';
-    card.addEventListener('click',function(){startLevel(d.n)});
+    var card=document.createElement('button');card.type='button';
+    card.className='levelCard'+(unlocked?'':' locked');
+    card.setAttribute('aria-disabled',unlocked?'false':'true');
+    if(!unlocked){
+      card.innerHTML='<div class="num">0'+d.n+'</div><div class="place">'+
+        (d.n>MAX_PLAYABLE?L('comingSoon'):L('locked'))+'</div><h3>'+L('level')+' '+d.n+
+        '</h3><p>'+(d.n>MAX_PLAYABLE?(lang==='en'?d.descEn:d.descSk):L('lockedSub'))+
+        '</p><span class="lockTag">'+icon('lock')+' '+(d.n>MAX_PLAYABLE?L('comingSoon'):L('locked'))+'</span>';
+      card.addEventListener('click',function(){
+        beep(220,.15,'sine',.06,160);
+        showFsToast(d.n>MAX_PLAYABLE
+          ?(lang==='en'?'This part of the story is coming soon.':'Táto časť príbehu príde čoskoro.')
+          :L('lockedSub'));
+      });
+    }else{
+      card.innerHTML='<div class="num">0'+d.n+'</div><div class="place">'+(lang==='en'?d.placeEn:d.placeSk)+
+        '</div><h3>'+(lang==='en'?d.en:d.sk)+'</h3><p>'+(lang==='en'?d.descEn:d.descSk)+
+        '</p><p class="bio">'+icon('dna')+' '+(lang==='en'?d.bioEn:d.bioSk)+'</p>'+
+        (done?'<span class="doneTag">'+icon('check')+' '+L('completed')+' · '+L('replay')+'</span>'
+             :'<span class="doneTag">'+icon('play','fill')+' '+L('play')+'</span>');
+      card.addEventListener('click',function(){startLevel(d.n)});
+    }
     grid.appendChild(card);
   });
 }
@@ -1320,11 +1518,14 @@ function applyLang(){
   if(typeof syncFsUI==='function')syncFsUI();
   if(typeof updateHUD==='function')updateHUD();
 }
-function setLang(l){lang=l;applyLang()}
+function setLang(l){lang=l;langChosen=true;persistLang();applyLang()}
 function updateContinue(){
   var btn=$('continueBtn');if(!btn)return;
-  btn.disabled=!runStarted;
-  $('continueSub').textContent=runStarted?L('resumeRun'):L('noRun');
+  var cp=sessionCheckpoint||save.checkpoint;
+  btn.disabled=!(runStarted||cp||save.finished);
+  $('continueSub').textContent=save.finished
+    ?(lang==='en'?'Chapter finished · To be continued':'Kapitola dokončená · Pokračovanie čoskoro')
+    :(cp?checkpointLabel(cp):(runStarted?L('resumeRun'):L('noRun')));
 }
 function closePanels(){
   ['langPanel','levelsPanel','settingsPanel','helpPanel'].forEach(function(id){$(id).hidden=true});
@@ -1340,17 +1541,30 @@ function openMainMenuFromGame(){
   resetInput();
   if(mode==='larva'||mode==='pupa'||mode==='adult'){pausedFrom=mode;mode='paused';menuReturnMode='paused'}
   else menuReturnMode=mode;
-  overlay.hidden=true;showMainMenu();updateHUD();
+  overlay.hidden=true;persistSave();showMainMenu();updateHUD();
 }
 function continueRun(){
   resetInput();
-  if(!runStarted)return;
   initAudio();if(audio&&audio.state==='suspended')audio.resume();
-  hideMenu();
-  if(mode==='paused'&&pausedFrom){mode=pausedFrom;overlay.hidden=true}
-  else if(mode==='transform'||mode==='between'||mode==='over'){overlay.hidden=false}
-  else if(mode==='menu'||mode==='boot'){startLevel(currentLevel)}
-  updateHUD();
+  if(save.finished&&!(mode==='paused'&&pausedFrom)){hideMenu();showEndScreen();return}
+  if(mode==='paused'&&pausedFrom){hideMenu();mode=pausedFrom;overlay.hidden=true;updateHUD();return}
+  if(mode==='transform'||mode==='between'||mode==='dead'||mode==='dead'){
+    hideMenu();overlay.hidden=false;updateHUD();return}
+  var cp=sessionCheckpoint||save.checkpoint;
+  if(cp){loadCheckpoint(cp);return}
+  if(runStarted){hideMenu();updateHUD()}
+}
+function loadCheckpoint(cp){
+  if(!cp||!levelUnlocked(cp.level))return;
+  initAudio();if(audio&&audio.state==='suspended')audio.resume();startMusic();
+  wipeTo(function(){
+    maybeAutoFullscreen();hideMenu();overlay.hidden=true;$('endScreen').hidden=true;
+    isReplay=save.completed.indexOf(cp.level)>=0&&(save.finished||save.unlocked>cp.level);
+    score=cp.score||0;bites=save.bites||0;dodges=save.dodges||0;
+    if(cp.level===1)startGame(cp);
+    else if(cp.level===2)startPupa(false,cp);
+    else startNight(cp);
+  });
 }
 /* ---------- fullscreen ----------
    iPhone Safari nemá Fullscreen API pre webstránky (len pre video) a
@@ -1475,14 +1689,22 @@ function showInstallSheet(){
   $('installSheet').hidden=false;
 }
 function startLevel(n){
+  if(!levelUnlocked(n)){
+    showFsToast(n>MAX_PLAYABLE
+      ?(lang==='en'?'This part of the story is coming soon.':'Táto časť príbehu príde čoskoro.')
+      :L('lockedSub'));
+    return;
+  }
   initAudio();if(audio&&audio.state==='suspended')audio.resume();
   startMusic();
   wipeTo(function(){
-    maybeAutoFullscreen();hideMenu();overlay.hidden=true;
-    score=0;eggsTotal=0;bites=0;dodges=0;P.hp=3;P.blood=0;P.energy=100;
+    maybeAutoFullscreen();hideMenu();overlay.hidden=true;$('endScreen').hidden=true;
+    isReplay=save.completed.indexOf(n)>=0&&(save.finished||save.unlocked>n);
+    deathsThisLevel=0;assistLevel=0;levelStartTime=performance.now();
+    if(!isReplay&&n===1&&!hasProgress()){score=0;bites=0;dodges=0}
     if(n===1)startGame();
-    else if(n===2){day=1;startPupa(true)}
-    else{day=n-2;startNight()}
+    else if(n===2)startPupa(true);
+    else startNight();
   });
 }
 function diffHand(){return settings.difficulty==='easy'?1.3:(settings.difficulty==='hard'?.78:1)}
@@ -1537,12 +1759,14 @@ function updateBioPanel(){
   }else{
     title=L('bioAdultTitle');sub=L('bioAdultSub');
     items=lang==='en'
-      ?['Antennae detect CO₂ from breath','Heat and skin odour guide the landing',
-        'Only the female needs blood protein','Nectar fuels flight for both sexes']
-      :['Tykadlá zachytia CO₂ z dychu','Teplo a pach kože navedú pristátie',
-        'Bielkoviny z krvi potrebuje len samička','Nektár poháňa let oboch pohlaví'];
-    active=P.blood>=requiredBlood?2:(P.energy<35?3:1);
-    key='adult'+active+(P.blood>=requiredBlood?'full':'');
+      ?['Through the window into the moonbeams','CO₂, heat and skin odour find the host',
+        'Land softly on the forearm','Feed to 60% — six stylets, one capillary',
+        'Escape to the window and rest']
+      :['Cez okno do mesačných lúčov','CO₂, teplo a pach kože nájdu hostiteľa',
+        'Jemne pristáň na predlaktí','Napi sa na 60 % — šesť styletov, jedna kapilára',
+        'Ujdi k oknu a oddýchni si'];
+    active=clamp(levelStage,0,4);
+    key='adult'+active;
   }
   if(key===bioKey)return;bioKey=key;
   $('bioTitle').innerHTML=title;$('bioSub').textContent=sub;
@@ -1651,7 +1875,7 @@ function showOverlay(title,text,rules,stats,btn){
   ovRules.innerHTML=tr(rules||'');ovRules.style.display=rules?'':'none';
   if(stats){ovStats.innerHTML=tr(stats);ovStats.hidden=false}else ovStats.hidden=true;
   ovBtn.innerHTML=tr(btn);overlay.hidden=false;
-  ovSkipBtn.hidden=true;$('ovBtn2').hidden=true;
+  $('ovBtn2').hidden=true;$('ovBtn3').hidden=true;$('ovBtn3').dataset.arm='';
 }
 function hideOverlay(){overlay.hidden=true}
 
@@ -1666,7 +1890,7 @@ function updateHUD(){
     var hearts='';for(var i=0;i<3;i++)hearts+=icon('heart','fill'+(i<hpKey?'':' off'));
     $('heartsChip').innerHTML=hearts}
   $('bloodFill').style.width=clamp(P.blood,0,100)+'%';
-  $('bloodNum').textContent=Math.round(P.blood)+'% / '+requiredBlood+'%';
+  $('bloodNum').textContent=Math.round(P.blood)+'/'+requiredBlood+'%';
   $('energyFill').style.width=clamp(P.energy,0,100)+'%';
   $('energyNum').textContent=Math.round(P.energy)+'%';
   if(mode==='pupa'){
@@ -1684,49 +1908,77 @@ function updateHUD(){
   $('timerNum').textContent=Math.floor(t/60)+':'+('0'+(t%60)).slice(-2);
   $('growthChip').hidden=scene!=='pond';
   $('bloodChip').hidden=scene==='pond';
-  $('timerChip').hidden=scene==='pond'||mode==='menu'||mode==='boot';
+  $('energyChip').hidden=scene==='pond';
+  $('eggsChip').hidden=true; /* v prvej miestnosti sa vajíčka nekladú */
+  $('timerChip').hidden=true; /* tutoriál bez časového tlaku */
   actionBtn.hidden=!(mode==='adult'||mode==='pupa');
   joyEl.hidden=!(mode==='larva'||mode==='pupa'||mode==='adult');
   dashBtn.hidden=!(mode==='adult');
-  var actKey=mode+lang+(mode==='adult'?(P.blood>=requiredBlood&&inEllipse(P.x,P.y,BOWL)?'lay':'suck'):'');
+  var actKey=mode+lang;
   if(hudCache.act!==actKey){hudCache.act=actKey;
-    if(mode==='adult')actionBtn.innerHTML=actKey.indexOf('lay')>=0?L('lay'):L('suck');
+    if(mode==='adult')actionBtn.innerHTML=L('suck');
     else if(mode==='pupa')actionBtn.innerHTML=L('emerge');
   }
+  /* ÚNIK: viditeľný cooldown + pulz pri varovaní ruky */
+  var coolFrac=dashCool>0?clamp(dashCool/.95,0,1):0;
+  dashBtn.style.setProperty('--cool',coolFrac.toFixed(3));
+  dashBtn.classList.toggle('cooling',dashCool>0);
+  dashBtn.classList.toggle('danger',mode==='adult'&&hand.state==='warn'&&dashCool<=0);
+  dashBtn.setAttribute('aria-label',(lang==='en'?'Escape':'Únik')+
+    (dashCool>0?' ('+dashCool.toFixed(1)+' s)':''));
   setLevelBadge();updateBioPanel();
 }
 function inEllipse(x,y,e){var dx=(x-e.x)/e.rx,dy=(y-e.y)/e.ry;return dx*dx+dy*dy<=1}
 
-/* ---------- priebeh ---------- */
-function startGame(){
+/* ---------- priebeh: príbeh, checkpointy, respawn ---------- */
+function levelSummaryStats(){
+  var secs=Math.max(0,Math.round((performance.now()-levelStartTime)/1000));
+  var mm=Math.floor(secs/60),ss=('0'+(secs%60)).slice(-2);
+  return '<span>'+icon('star','fill')+' '+(lang==='en'?'Score':'Skóre')+': '+Math.round(score)+'</span>'+
+    '<span>'+icon('skull')+' '+(lang==='en'?'Deaths':'Úmrtia')+': '+save.deaths+'</span>'+
+    '<span>'+icon('moon')+' '+(lang==='en'?'Time':'Čas')+': '+mm+':'+ss+'</span>';
+}
+function startGame(cp){
   resetInput();
-  day=1;score=0;eggsTotal=0;bites=0;dodges=0;currentLevel=1;requiredBlood=60;runStarted=true;
-  P.hp=3;P.blood=0;P.energy=100;P.eaten=0;P.oxygen=100;P.itch=0;pupa.progress=0;
+  day=1;currentLevel=1;requiredBlood=60;runStarted=true;levelStage=0;
+  if(!cp&&!isReplay){score=0;bites=0;dodges=0}
+  P.hp=3;P.blood=0;P.energy=100;P.eaten=cp?clamp(cp.eaten||0,0,4):0;
+  P.oxygen=100;P.itch=0;pupa.progress=0;
   scene='pond';mode='larva';setStage('larva');
   canvas3d.hidden=true;suckBlend=0;layBlend=0;wasSucking=false;deathT=0;
-  resetPlayer(W/2,H*.42);spawnAlgae();swimTarget=null;
+  escapeState='none';
+  resetPlayer(cp?clamp(cp.x*W,40,W-40):W/2,cp?clamp(cp.y*H,surfaceY()+40,H-60):H*.42);
+  spawnAlgae();swimTarget=null;
+  for(var i=0;i<P.eaten&&i<algae.length;i++)algae[i].gone=true;
   fish={x:W*.19,y:H*.8,dir:1,speed:66,phase:0};
   particles=[];floaters=[];
-  setObjective(lang==='en'?'Level 1: filter 5 algae':'Level 1: zjedz 5 rias',
-    lang==='en'?'Easy intro. Breathe through your siphon at the surface; the fish is slow.'
-               :'Ľahký úvod. Dýchaj sifónom pri hladine; ryba je pomalá.');
-  hideMenu();hideOverlay();updateContinue();updateHUD();
+  setObjective(lang==='en'?'Eat 5 algae':'Zjedz 5 rias',
+    lang==='en'?'Breathe through your siphon at the surface. The fish is slow.'
+               :'Dýchaj sifónom pri hladine. Ryba je pomalá.');
+  hideMenu();hideOverlay();$('endScreen').hidden=true;
+  levelStage=cp?(cp.stage||0):0;
+  setCheckpoint(levelStage,true);
+  updateContinue();updateHUD();
 }
-function startPupa(direct){
+function startPupa(direct,cp){
   resetInput();
   currentLevel=2;runStarted=true;scene='pond';mode='pupa';setStage('pupa');
   canvas3d.hidden=true;suckBlend=0;layBlend=0;wasSucking=false;deathT=0;
+  escapeState='none';
   P.hp=3;P.blood=0;P.energy=100;P.eaten=5;P.oxygen=100;P.itch=0;
-  pupa.progress=direct?0:6;pupa.pulse=0;
-  resetPlayer(W/2,surfaceY()+46);spawnAlgae();swimTarget=null;
+  pupa.progress=cp?clamp(cp.pupa||0,0,95):(direct?0:6);pupa.pulse=0;
+  resetPlayer(cp?clamp(cp.x*W,40,W-40):W/2,surfaceY()+46);
+  spawnAlgae();swimTarget=null;
   algae.forEach(function(a){a.gone=true});
   fish={x:W*.16,y:H*.86,dir:1,speed:52,phase:0};
   particles=[];floaters=[];
-  if(direct){score=0;eggsTotal=0;bites=0;dodges=0}
-  setObjective(lang==='en'?'Level 2: emerge from the pupa':'Level 2: vyliahni sa z kukly',
-    lang==='en'?'Stay near the surface and hold EMERGE. Trumpets breathe; the case will split.'
-               :'Drž sa pri hladine a podrž PREMENA. Trúbky dýchajú; obal praskne.');
-  hideMenu();hideOverlay();updateContinue();updateHUD();
+  setObjective(lang==='en'?'Emerge from the pupa':'Vyliahni sa z kukly',
+    lang==='en'?'Stay at the surface and hold EMERGE. Then follow the light.'
+               :'Drž sa pri hladine a podrž PREMENA. Potom nasleduj svetlo.');
+  hideMenu();hideOverlay();$('endScreen').hidden=true;
+  levelStage=cp?(cp.stage||0):0;
+  setCheckpoint(levelStage,true);
+  updateContinue();updateHUD();
   burst(P.x,P.y,'#ffd9a8',24,150);beep(440,.4,'sine',.1,760);
 }
 function pupaTap(){
@@ -1739,89 +1991,149 @@ function pupaTap(){
 }
 function toTransform(){
   resetInput();
-  mode='transform';setStage('adult');score+=300;currentLevel=3;
+  mode='transform';setStage('adult');score+=300;
+  completeLevel(2);
   if(typeof ensure3D==='function')ensure3D();
   burst(P.x,P.y,'#9fe8ff',40,220);beep(520,.55,'sine',.14,1240);
-  setObjective(lang==='en'?'Adult female':'Dospelá samička',
-    lang==='en'?'Wings dry, compound eyes open. The night hunt begins.'
-               :'Krídla schnú, zložené oči sa otvárajú. Nočný lov sa začína.');
-  showOverlay(lang==='en'?'You emerged! ':'Vyliahol si sa! ',
+  /* checkpoint: dospelá pri jazere, pred letom za svetlom */
+  currentLevel=3;levelStage=0;
+  P.x=W*.1;P.y=H*.3;P.blood=0;P.energy=100;
+  setCheckpoint(0,true);
+  setObjective(lang==='en'?'Follow the light':'Nasleduj svetlo',
+    lang==='en'?'Wings dry. A warm window glows across the dark.'
+               :'Krídla schnú. V tme svieti teplé okno.');
+  showOverlay(lang==='en'?'You emerged at the lake!':'Vyliahla si sa pri jazere!',
     lang==='en'
-      ?'The pupal case split at the surface and an adult female climbed out. Only females feed on blood: its protein builds the eggs. From now on you fly in 3D, third-person, through five different worlds.'
-      :'Obal kukly praskol na hladine a vylezla dospelá samička. Krv cicajú len samičky: bielkoviny z nej tvoria vajíčka. Odteraz lietaš v 3D z pohľadu spoza komára, cez päť odlišných svetov.',
+      ?'The pupal case split at the surface and an adult female climbed out. Only females feed on blood. Across the dark, one window glows warm — and something in you knows to follow the light.'
+      :'Obal kukly praskol na hladine a vylezla dospelá samička. Krv cicajú len samičky. V tme svieti jedno teplé okno — a niečo v tebe vie, že máš nasledovať svetlo.',
     lang==='en'
-      ?icon('drop','fill')+' Land on the arm and hold <b>FEED BLOOD</b> — watch the veins, capillary and swelling abdomen.<br>'+icon('hand')+' Itching means a slap is coming. Dash away!<br>'+icon('flower')+' Nectar = energy. '+icon('bubble')+' Full abdomen = lay an egg raft.'
-      :icon('drop','fill')+' Pristáň na ruke a drž <b>SAŤ KRV</b> — sleduj žily, kapiláru a nafukujúce sa bruško.<br>'+icon('hand')+' Svrbenie znamená plesknutie. Uleť!<br>'+icon('flower')+' Nektár = energia. '+icon('bubble')+' Plné brucho = plť vajíčok na vode.',
-    null,lang==='en'?'Level 3: First Flight ':'Level 3: Prvý let ');
+      ?icon('moon')+' Fly through the half-open window into the first room.<br>'+icon('drop','fill')+' Land on the forearm and hold <b>FEED BLOOD</b>.<br>'+icon('wind')+' When he stirs, one tap on <b>ESCAPE</b> flies you away.'
+      :icon('moon')+' Vleť cez pootvorené okno do prvej miestnosti.<br>'+icon('drop','fill')+' Pristáň na predlaktí a drž <b>SAŤ KRV</b>.<br>'+icon('wind')+' Keď sa pohne, jedno ťuknutie na <b>ÚNIK</b> ťa odnesie preč.',
+    levelSummaryStats(),lang==='en'?'Follow the light':'Nasledovať svetlo');
   $('ovBtn2').hidden=false;$('ovBtn2').textContent=L('menu');
   updateContinue();updateHUD();
 }
-function startNight(){
+function roomObjective(){
+  var o={
+    0:[lang==='en'?'Fly in through the window':'Vleť cez pootvorené okno',
+       lang==='en'?'Warm light, still air. The room is bigger than you imagined.'
+                  :'Teplé svetlo, tichý vzduch. Miestnosť je väčšia, než si čakala.'],
+    1:[lang==='en'?'Find the sleeping human':'Nájdi spiaceho človeka',
+       lang==='en'?'Follow CO₂, heat and the smell of skin to the bed.'
+                  :'Sleduj CO₂, teplo a pach kože až k posteli.'],
+    2:[lang==='en'?'Land on the forearm':'Pristáň na predlaktí',
+       lang==='en'?'Slow down, sink gently, hold FEED BLOOD.'
+                  :'Spomaľ, jemne klesni a drž SAŤ KRV.'],
+    3:[lang==='en'?'First blood feed · 60%':'Prvé cicanie krvi · 60 %',
+       lang==='en'?'Six stylets find a capillary. When he stirs, tap ESCAPE.'
+                  :'Šesť styletov hľadá kapiláru. Keď sa pohne, ťukni ÚNIK.'],
+    4:[lang==='en'?'Escape to the window':'Ujdi k oknu',
+       lang==='en'?'Full and heavy. Fly back to the moonlight and rest.'
+                  :'Plná a ťažká. Odleť späť do mesačného svetla a oddýchni si.']};
+  var g=o[clamp(levelStage,0,4)];
+  setObjective(g[0],g[1]);
+}
+function startNight(cp){
   resetInput();
   scene='room';mode='adult';setStage('adult');runStarted=true;
-  currentLevel=day<=1?3:(day===2?4:5);
-  requiredBlood=day<=1?60:(day===2?70:80);
+  currentLevel=3;day=1;requiredBlood=60;
   if(typeof ensure3D==='function')ensure3D();
   if(typeof applyTheme3D==='function')applyTheme3D();
   suckBlend=0;layBlend=0;wasSucking=false;weltAmt=0;dashCool=0;dashT=0;deathT=0;bitePt=null;
-  P.hp=3;P.blood=0;P.energy=100;P.itch=0;
-  dayTimer=(day<=1?112:(day===2?102:92))+diffTimer();
-  resetPlayer(W*.5,H*.42);spawnFlowers();swimTarget=null;
-  hand={state:'idle',x:0,y:0,t:0,cool:rand(4.5,7)};
-  fan={t:day===1?rand(10,15):rand(7,11),gust:0,warn:0,power:0};zapCool=0;
-  var d=levelDef();
-  var goals={
-    3:[lang==='en'?'Level 3: first blood meal (60%)':'Level 3: prvé cicanie krvi (60 %)',
-       lang==='en'?'Follow CO₂ and heat. Land on the arm, hold FEED, escape the slap.'
-                  :'Sleduj CO₂ a teplo. Pristáň na ruke, drž SAŤ KRV a uhni plesknutiu.'],
-    4:[lang==='en'?'Level 4: blood hunt (70%)':'Level 4: lov krvi (70 %)',
-       lang==='en'?'Living room: faster hand, stronger draughts. Saliva must stop the clotting.'
-                  :'Obývačka: rýchlejšia ruka a silnejší prievan. Sliny musia zastaviť zrážanie.'],
-    5:[lang==='en'?'Level 5: eggs before dawn (80%)':'Level 5: vajíčka pred úsvitom (80 %)',
-       lang==='en'?'Dawn is coming. Fill up, then lay a raft of eggs on the water.'
-                  :'Svitá. Naplň bruško a naklaď plť vajíčok na vodu.']};
-  setObjective(goals[currentLevel][0],goals[currentLevel][1]);
-  hideMenu();hideOverlay();updateContinue();updateHUD();
-  floater(P.x,P.y-52,(lang==='en'?d.en:d.sk),'#ffd23f');
+  escapeState='none';escapeT=0;dashQueuedUntil=0;
+  P.hp=3;P.itch=0;
+  P.blood=cp?clamp(cp.blood||0,0,100):0;
+  P.energy=cp?clamp(cp.energy||100,60,100):100;
+  dayTimer=9999; /* tutoriál: žiadny trestajúci časovač */
+  levelStage=cp?clamp(cp.stage||0,0,4):0;
+  /* spawn pri okne vľavo; checkpoint môže byť hlbšie v miestnosti */
+  var sx=cp?clamp(cp.x*W,36,W-36):W*.085;
+  var sy=cp?clamp(cp.y*H,60,H-80):H*.3;
+  if(!cp){sx=W*.085;sy=H*.3}
+  if(levelStage>=4){sx=W*.55;sy=H*.42}
+  resetPlayer(sx,sy);P.face=1;swimTarget=null;
+  spawnFlowers();
+  hand={state:'idle',x:0,y:0,t:0,cool:rand(5,7)};
+  fan={t:9999,gust:0,warn:0,power:0};zapCool=0;
+  roomRevealT=cp?0:3.6; /* filmový reveal väčšej izby */
+  if(typeof resetFireflies==='function')resetFireflies();
+  roomObjective();
+  hideMenu();hideOverlay();$('endScreen').hidden=true;
+  setCheckpoint(levelStage,true);
+  updateContinue();updateHUD();
+  if(!cp){
+    showCaption(lang==='en'
+      ?'The light led her home — <b>through the window</b>, into the moonbeams.'
+      :'Svetlo ju priviedlo domov — <b>cez okno</b>, do mesačných lúčov.',4600);
+    [523,659,784,1047].forEach(function(f,i){
+      setTimeout(function(){beep(f,.7,'sine',.07,f*1.01)},i*260)});
+  }
 }
-function nextDay(){
+function finishChapter(){
   resetInput();
-  day++;score+=250;currentLevel=day<=2?4:5;setStage('eggs');
-  var next=LEVELS[currentLevel-1];
-  showOverlay(lang==='en'?'Egg raft laid! ':'Plť vajíčok je na vode! ',
-    lang==='en'
-      ?'The eggs float as a raft and will hatch into larvae. You survived, but the next world is harder: '+(next?next.en:'')+'.'
-      :'Vajíčka plávajú ako plť a vyliahnu sa z nich larvy. Prežil si, ale ďalší svet je ťažší: '+(next?next.sk:'')+'.',
-    lang==='en'?icon('dna')+' A blood meal is digested over days while the ovaries build the eggs.<br>'+icon('mosq')+' Two winged shadows watched from the dark. Parents? The resolution comes later…'
-               :icon('dna')+' Krv sa trávi niekoľko dní, kým vaječníky tvoria vajíčka.<br>'+icon('mosq')+' Z tmy sa dívali dva tiene krídel. Rodičia? Rozuzlenie príde neskôr…',
-    '<span>'+icon('moon')+' '+(lang==='en'?'Night':'Noc')+' '+day+'</span><span>'+icon('egg')+' '+(lang==='en'?'Eggs total':'Vajíčok spolu')+': '+eggsTotal+'</span><span>'+icon('star','fill')+' '+(lang==='en'?'Score':'Skóre')+': '+Math.round(score)+'</span>',
-    (lang==='en'?'Start Level ':'Začať level ')+currentLevel);
-  $('ovBtn2').hidden=false;$('ovBtn2').textContent=L('menu');
-  mode='between';updateContinue();updateHUD();
+  mode='between';score+=250;completeLevel(3);
+  if(!isReplay){save.checkpoint=null}
+  sessionCheckpoint=null;
+  persistSave();
+  showEndScreen();
+  updateContinue();updateHUD();
+}
+function showEndScreen(){
+  hideMenu();overlay.hidden=true;
+  $('endTitle').innerHTML=lang==='en'?'To be <em>continued</em>':'Pokračovanie <em>čoskoro</em>';
+  $('endStats').innerHTML=
+    (lang==='en'
+      ?'She drank, she escaped, and the night kept her secret.<br>'
+      :'Napila sa, ušla a noc si nechala jej tajomstvo.<br>')+
+    levelSummaryStats().replace(/<\/?span>/g,'')+
+    '<br>'+(lang==='en'?'The next room is still dark.':'Ďalšia miestnosť je zatiaľ tmavá.');
+  $('endMenuBtn').textContent=L('menu');
+  $('endReplayBtn').textContent=lang==='en'?'Replay the first room':'Prehrať prvú miestnosť znova';
+  $('endScreen').hidden=false;
+  mode='between';
+}
+function deathTip(){
+  if(scene==='pond')return lang==='en'
+    ?'Tip: breathe at the surface and keep away from the fish mouth.'
+    :'Tip: dýchaj pri hladine a drž sa ďalej od úst ryby.';
+  if(assistLevel>0)return lang==='en'
+    ?'Tip: one tap on ESCAPE works even while feeding. The hand is slower now.'
+    :'Tip: jedno ťuknutie na ÚNIK funguje aj počas cicania. Ruka je teraz pomalšia.';
+  return lang==='en'
+    ?'Tip: when he itches, tap ESCAPE once — no joystick needed.'
+    :'Tip: keď ho svrbí, ťukni raz na ÚNIK — joystick netreba.';
 }
 function gameOver(reason){
+  /* smrť nikdy nevracia na začiatok hry: respawn na checkpointe */
   resetInput();
-  mode='over';deathT=0;bestScore=Math.max(bestScore,score);
+  mode='dead';deathT=0;bestScore=Math.max(bestScore,score);
+  save.deaths++;deathsThisLevel++;
+  if(deathsThisLevel>=2)assistLevel=Math.min(2,deathsThisLevel-1);
   burst(P.x,P.y,'#ff5d6e',40,220);noiseBurst(.25,.25);beep(300,.7,'sawtooth',.1,60);
-  setObjective('Koniec života komára',reason);
-  showOverlay('Koniec ',reason,null,
-    '<span>'+icon('moon')+' Prežitých nocí: '+(scene==='room'?day-1:0)+'</span><span>'+icon('egg')+' Vajíčka: '+eggsTotal+'</span>'+
-    '<span>'+icon('drop','fill')+' Uštipnutí: '+bites+'</span><span>'+icon('hand')+' Úhybov: '+dodges+'</span>'+
-    '<span>'+icon('star','fill')+' Skóre: '+score+'</span><span>'+icon('trophy')+' Najlepšie: '+bestScore+'</span>',
-    'Žiť znova od larvy ');
+  persistSave();
+  setObjective(lang==='en'?'Caught':'Chytená',reason);
+  showOverlay(lang==='en'?'Caught':'Chytená',reason,
+    icon('flag')+' '+deathTip(),levelSummaryStats(),L('respawn'));
   $('ovBtn2').hidden=false;$('ovBtn2').textContent=L('menu');
   updateContinue();updateHUD();
 }
+function respawnCheckpoint(){
+  var cp=sessionCheckpoint||save.checkpoint;
+  overlay.hidden=true;
+  if(!cp){startLevel(currentLevel);return}
+  loadCheckpoint(cp);
+}
 function hurt(why,kx,ky){
   swimTarget=null;
-  if(P.invuln>0||mode==='over')return;
+  if(P.invuln>0||mode==='dead'||mode==='between')return;
+  if(escapeState==='windup'||escapeState==='dash')return; /* únik je férový */
   P.hp--;P.invuln=1.6;P.stun=.55;shake=10;
   P.vx+=kx||0;P.vy+=ky||0;
   burst(P.x,P.y,'#ff5d6e',22,200);noiseBurst(.18,.3);
   floater(P.x,P.y-34,why,'#ff8b96');
   if(P.hp<=0)gameOver(scene==='pond'
-    ?'Ryba ťa zožrala skôr, než si stihol vyrásť. Taký je život larvy v jazierku.'
-    :'Človek ťa trafil. Krátky, ale poriadne otravný život komára sa skončil.');
+    ?(lang==='en'?'The fish caught you before you could grow.':'Ryba ťa chytila skôr, než si stihla vyrásť.')
+    :(lang==='en'?'The human got you. The story pauses — it does not end.':'Človek ťa trafil. Príbeh sa pozastaví — nekončí.'));
   updateHUD();
 }
 
@@ -1832,7 +2144,7 @@ window.addEventListener('keydown',function(e){
   if(e.repeat&&k===' ')return;
   keys[k]=true;
   if(k===' '){actionHeld=true;pupaTap()}
-  if(k==='shift')tryDash();
+  if((k==='shift'||k==='e')&&!e.repeat)tryDash();
   if(k==='f')toggleFullscreen();
   if(k==='p'||k==='escape')togglePause();
 });
@@ -1850,6 +2162,7 @@ var joyId=null,actionId=null;
 function resetInput(){
   keys={};pointer.down=false;pointer.id=null;tapStart=null;swimTarget=null;
   actionHeld=false;actionId=null;actionBtn.classList.remove('held');
+  dashQueuedUntil=0;if(typeof escapeState!=='undefined')escapeState='none';
   if(canvas3d){canvas3d.style.filter='';canvas3d._mbKey=0}
   joyEnd();
 }
@@ -1972,8 +2285,50 @@ joyEl.addEventListener('lostpointercapture',joyRelease);
 joyEl.addEventListener('pointerleave',function(e){
   if(e.pointerId===joyId&&e.pointerType==='mouse')joyEnd();
 });
+function escapeFreeScore(dx,dy){
+  var score=0;
+  for(var t=.05;t<=.36;t+=.05){
+    var x=P.x+dx*760*t,y=P.y+dy*760*t;
+    if(x<30||x>W-30||y<34||y>H-34){score-=3;continue}
+    var bad=false,i,c;
+    for(i=0;i<COLLIDERS_BOX.length;i++){c=COLLIDERS_BOX[i];
+      if(x>c[0]*W-14&&x<c[2]*W+14&&y>c[1]*H-14&&y<c[3]*H+14){bad=true;break}}
+    if(!bad)for(i=0;i<COLLIDERS_ELL.length;i++){c=COLLIDERS_ELL[i];
+      var ex=(x-c[0]*W)/(c[2]*W+16),ey=(y-c[1]*H)/(c[3]*H+16);
+      if(ex*ex+ey*ey<1){bad=true;break}}
+    score+=bad?-2.2:1;
+  }
+  return score;
+}
+function autoEscapeDir(){
+  var cand=[];
+  if(hand.state==='warn'){
+    var hx=P.x-hand.x,hy=P.y-hand.y-70,hm=Math.sqrt(hx*hx+hy*hy)||1;
+    cand.push([hx/hm,hy/hm]);
+  }
+  if(P.sucking||inEllipse(P.x,P.y,ARM))cand.push([.55,-.84],[.2,-.98],[-.45,-.89]);
+  cand.push([-P.face*.7,-.71],[0,-1],[P.face*.7,-.71],[-1,-.25],[1,-.25],[P.face,-.3]);
+  var best=cand[0],bestScore=-1e9;
+  cand.forEach(function(c){
+    var m=Math.sqrt(c[0]*c[0]+c[1]*c[1])||1;
+    var sc=escapeFreeScore(c[0]/m,c[1]/m)-c[1]*.6; /* mierna preferencia nahor */
+    if(sc>bestScore){bestScore=sc;best=[c[0]/m,c[1]/m]}
+  });
+  return {x:best[0],y:best[1]};
+}
 function tryDash(){
-  if(mode!=='adult'||dashCool>0||P.stun>0||P.sucking)return;
+  if(mode!=='adult')return;
+  if(escapeState==='windup'||escapeState==='dash')return;
+  if(dashCool>0||P.stun>0){
+    /* input buffer: ťuknutie tesne pred pripravenosťou sa nestratí */
+    if(dashCool<=.18||P.stun<=.2)dashQueuedUntil=performance.now()+220;
+    else{
+      dashBtn.classList.remove('danger');void dashBtn.offsetWidth;
+      floater(P.x,P.y-40,lang==='en'?'Escape recharging…':'Únik sa nabíja…','#ffd23f');
+      beep(240,.12,'sine',.05,180);
+    }
+    return;
+  }
   var ix=0,iy=0;
   if(keys['arrowleft']||keys['a'])ix-=1;
   if(keys['arrowright']||keys['d'])ix+=1;
@@ -1981,14 +2336,48 @@ function tryDash(){
   if(keys['arrowdown']||keys['s'])iy+=1;
   if(!ix&&!iy&&joyVec.active){ix=joyVec.x;iy=joyVec.y}
   var mag=Math.sqrt(ix*ix+iy*iy);
-  if(mag<.25)return; /* bez držaného smeru ÚNIK nič nevymýšľa */
-  dashCool=1.1;dashT=.28;
-  var dashSpeed=P.blood>70?400:490;
-  P.vx=ix/mag*dashSpeed;P.vy=iy/mag*dashSpeed*.8;
-  P.face=ix>0?1:(ix<0?-1:P.face);
-  P.energy=Math.max(0,P.energy-4);
+  var feeding=P.sucking||suckBlend>.25;
+  if(mag>=(feeding?.45:.18)){
+    escapeDir={x:ix/mag,y:iy/mag};
+    if(feeding&&escapeDir.y>-.35){ /* vzlet od kože sa zachová */
+      escapeDir.y=-.35;
+      var m2=Math.sqrt(escapeDir.x*escapeDir.x+escapeDir.y*escapeDir.y);
+      escapeDir.x/=m2;escapeDir.y/=m2;
+    }
+  }else escapeDir=autoEscapeDir();
+  /* jedno ťuknutie: pusti kožu, vytiahni sosák, vzlietni */
+  escapeFromFeeding=feeding;
+  actionHeld=false;actionId=null;actionBtn.classList.remove('held');
+  P.sucking=false;wasSucking=false;
+  escapeState='windup';escapeT=feeding?.12:.05;
+  dashCool=.95;dashT=.46;dashQueuedUntil=0;
+  P.face=escapeDir.x>0?1:(escapeDir.x<0?-1:P.face);
+  P.energy=Math.max(0,P.energy-3);
+  P.itch=Math.max(0,P.itch-.45);
   beep(900,.22,'sine',.07,300);noiseBurst(.14,.10);
+  if(settings.vib&&navigator.vibrate)navigator.vibrate(25);
   if(typeof dashFx3D==='function')dashFx3D();
+  if(settings.trail&&save.parentsFireflies&&typeof spawnTrail3D==='function')spawnTrail3D();
+  updateHUD();
+}
+function updateEscape(dt){
+  if(dashQueuedUntil&&performance.now()<=dashQueuedUntil&&dashCool<=0&&P.stun<=0){
+    dashQueuedUntil=0;tryDash();return;
+  }
+  if(dashQueuedUntil&&performance.now()>dashQueuedUntil)dashQueuedUntil=0;
+  if(escapeState==='none')return;
+  escapeT-=dt;
+  if(escapeT>0)return;
+  if(escapeState==='windup'){escapeState='dash';escapeT=.34}
+  else if(escapeState==='dash'){escapeState='recover';escapeT=.2}
+  else escapeState='none';
+}
+function escapeSpeed(){
+  var heavy=P.blood>70?.86:1;
+  if(escapeState==='windup')return 190;
+  if(escapeState==='dash')return 800*heavy;
+  if(escapeState==='recover')return 520*heavy*(escapeT/.2)+300*(1-escapeT/.2);
+  return 0;
 }
 dashBtn.addEventListener('pointerdown',function(e){
   e.preventDefault();initAudio();if(audio&&audio.state==='suspended')audio.resume();tryDash();
@@ -2014,22 +2403,41 @@ actionBtn.addEventListener('pointerleave',function(e){
 ovBtn.addEventListener('click',function(){
   initAudio();if(audio&&audio.state==='suspended')audio.resume();
   maybeAutoFullscreen();
-  if(mode==='menu'||mode==='over')startGame();
-  else if(mode==='transform'){day=1;startNight()}
-  else if(mode==='between')startNight();
+  if(mode==='dead')respawnCheckpoint();
+  else if(mode==='transform')startNight();
   else if(mode==='paused')togglePause();
+  else if(mode==='menu')startLevel(1);
 });
 $('ovBtn2').addEventListener('click',function(){openMainMenuFromGame()});
+$('ovBtn3').addEventListener('click',function(){
+  if(this.dataset.arm!=='1'){
+    this.dataset.arm='1';this.textContent=L('restartSure');return;
+  }
+  this.dataset.arm='';overlay.hidden=true;
+  deathsThisLevel=0;assistLevel=0;levelStartTime=performance.now();
+  if(currentLevel===1)startGame();
+  else if(currentLevel===2)startPupa(true);
+  else startNight();
+});
+$('endMenuBtn').addEventListener('click',function(){
+  $('endScreen').hidden=true;mode='menu';showMainMenu();updateHUD();
+});
+$('endReplayBtn').addEventListener('click',function(){
+  $('endScreen').hidden=true;startLevel(3);
+});
 function togglePause(){
   resetInput();
   if(!$('menuScreen').hidden)return;
   if(mode==='larva'||mode==='pupa'||mode==='adult'){
     pausedFrom=mode;mode='paused';
-    showOverlay(lang==='en'?'Paused ':'Pauza ',
-      lang==='en'?'The mosquito rests for a moment. Six stylets, one life, no mercy.'
-                 :'Komár si na chvíľu sadol a oddychuje. Šesť styletov, jeden život, žiadne zľutovanie.',
-      null,null,lang==='en'?'Continue ':'Pokračovať ');
+    showOverlay(lang==='en'?'Paused':'Pauza',
+      lang==='en'?'The mosquito rests. Your checkpoint is saved.'
+                 :'Komár oddychuje. Checkpoint je uložený.',
+      icon('flag')+' '+(sessionCheckpoint?checkpointLabel(sessionCheckpoint):''),
+      levelSummaryStats(),lang==='en'?'Continue':'Pokračovať');
     $('ovBtn2').hidden=false;$('ovBtn2').textContent=L('menu');
+    $('ovBtn3').hidden=false;$('ovBtn3').textContent=L('restartLevel');
+    persistSave();
   }else if(mode==='paused'){
     mode=pausedFrom;hideOverlay();
   }
@@ -2044,7 +2452,7 @@ function syncSoundUI(){
   if(typeof syncCineVoiceBtn==='function')syncCineVoiceBtn();
 }
 $('soundBtn').addEventListener('click',function(){
-  settings.sound=!settings.sound;syncSoundUI();
+  settings.sound=!settings.sound;syncSoundUI();persistSettings();
   if(settings.sound){initAudio();if(audio&&audio.state==='suspended')audio.resume()}
 });
 $('fsBtn').addEventListener('click',function(){toggleFullscreen(true)});
@@ -2179,8 +2587,9 @@ function scheduleCine(){
   var hasVoice=settings.sound&&(CINE_VOICE[lang]||[])[cineIndex];
   scheduleCineAfter(hasVoice?8600:5200);
 }
-function startCinematic(){
+function startCinematic(onEnd){
   hideMenu();overlay.hidden=true;
+  pendingCineEnd=typeof onEnd==='function'?onEnd:null;
   $('cineScreen').hidden=false;
   cineIndex=0;renderCine();
 }
@@ -2188,6 +2597,8 @@ function endCinematic(){
   cineToken++;
   stopCineTimer();stopCineVoice();
   $('cineScreen').hidden=true;
+  var cb=pendingCineEnd;pendingCineEnd=null;
+  if(cb){cb();return}
   if(mode==='menu'||mode==='boot')showMainMenu();
   else if(mode==='paused'&&pausedFrom){mode=pausedFrom;updateHUD()}
 }
@@ -2233,13 +2644,35 @@ $('storyBtn').addEventListener('click',function(){
 });
 
 /* ---------- menu, jazyk a nastavenia ---------- */
-$('chooseSk').addEventListener('click',function(){setLang('sk');startCinematic()});
-$('chooseEn').addEventListener('click',function(){setLang('en');startCinematic()});
+$('chooseSk').addEventListener('click',function(){setLang('sk');showMainMenu()});
+$('chooseEn').addEventListener('click',function(){setLang('en');showMainMenu()});
 $('langSkBtn').addEventListener('click',function(){setLang('sk')});
 $('langEnBtn').addEventListener('click',function(){setLang('en')});
 $('setLangSk').addEventListener('click',function(){setLang('sk')});
 $('setLangEn').addEventListener('click',function(){setLang('en')});
-$('newGameBtn').addEventListener('click',function(){startLevel(1)});
+function beginNewGame(){
+  save={v:1,unlocked:1,completed:[],checkpoint:null,score:0,best:save.best||0,
+    deaths:0,bites:0,dodges:0,finished:false,parentsFireflies:save.parentsFireflies};
+  sessionCheckpoint=null;isReplay=false;score=0;bites=0;dodges=0;eggsTotal=0;
+  deathsThisLevel=0;assistLevel=0;levelStartTime=performance.now();
+  persistSave();buildLevelCards();updateContinue();
+  initAudio();startCinematic(function(){startLevel(1)});
+}
+$('newGameBtn').addEventListener('click',function(){
+  initAudio();if(audio&&audio.state==='suspended')audio.resume();
+  if(!hasProgress()){beginNewGame();return}
+  $('confirmTitle').textContent=lang==='en'?'Start a new game?':'Začať novú hru?';
+  $('confirmText').textContent=lang==='en'
+    ?'Your saved story progress will be overwritten. Language and settings stay.'
+    :'Uložený postup príbehu sa prepíše. Jazyk a nastavenia zostanú.';
+  $('confirmYes').textContent=lang==='en'?'Overwrite and start over':'Prepísať a začať od začiatku';
+  $('confirmNo').textContent=lang==='en'?'Cancel':'Zrušiť';
+  $('confirmSheet').hidden=false;
+});
+$('confirmNo').addEventListener('click',function(){$('confirmSheet').hidden=true});
+$('confirmYes').addEventListener('click',function(){
+  $('confirmSheet').hidden=true;beginNewGame();
+});
 $('continueBtn').addEventListener('click',continueRun);
 $('levelsBtn').addEventListener('click',function(){openPanel('levelsPanel')});
 $('settingsBtn').addEventListener('click',function(){openPanel('settingsPanel')});
@@ -2251,6 +2684,7 @@ function bindToggle(id,key,after){
   $(id).addEventListener('click',function(){
     settings[key]=!settings[key];
     this.setAttribute('aria-pressed',settings[key]?'true':'false');
+    persistSettings();
     if(after)after();
   });
 }
@@ -2263,17 +2697,18 @@ bindToggle('setVib','vib');
 bindToggle('setShake','shake');
 bindToggle('setBio','bio',function(){bioKey='';updateHUD()});
 bindToggle('setAutoFs','autoFs');
+bindToggle('setTrail','trail');
 var diffBtns=document.querySelectorAll('#diffSeg button');
 for(var dbi=0;dbi<diffBtns.length;dbi++)(function(btn){
   btn.addEventListener('click',function(){
-    settings.difficulty=btn.getAttribute('data-diff');
+    settings.difficulty=btn.getAttribute('data-diff');persistSettings();
     for(var i=0;i<diffBtns.length;i++)diffBtns[i].classList.toggle('on',diffBtns[i]===btn);
   });
 })(diffBtns[dbi]);
 var qualityBtns=document.querySelectorAll('#qualitySeg button');
 for(var qbi=0;qbi<qualityBtns.length;qbi++)(function(btn){
   btn.addEventListener('click',function(){
-    settings.quality=btn.getAttribute('data-quality');
+    settings.quality=btn.getAttribute('data-quality');persistSettings();
     for(var i=0;i<qualityBtns.length;i++)qualityBtns[i].classList.toggle('on',qualityBtns[i]===btn);
     if(threeReady&&renderer3){
       renderer3.setPixelRatio(Math.min(window.devicePixelRatio||1,settings.quality==='high'?1.5:1));
@@ -2281,12 +2716,36 @@ for(var qbi=0;qbi<qualityBtns.length;qbi++)(function(btn){
     }
   });
 })(qualityBtns[qbi]);
+var sensBtns=document.querySelectorAll('#sensSeg button');
+for(var sbi=0;sbi<sensBtns.length;sbi++)(function(btn){
+  btn.addEventListener('click',function(){
+    settings.sensitivity=parseFloat(btn.getAttribute('data-sens'))||1;
+    persistSettings();
+    for(var i=0;i<sensBtns.length;i++)sensBtns[i].classList.toggle('on',sensBtns[i]===btn);
+  });
+})(sensBtns[sbi]);
+function syncSettingsUI(){
+  [['setSound','sound'],['setMusic','music'],['setVib','vib'],['setShake','shake'],
+   ['setBio','bio'],['setAutoFs','autoFs'],['setTrail','trail']].forEach(function(pair){
+    var el=$(pair[0]);if(el)el.setAttribute('aria-pressed',settings[pair[1]]?'true':'false');
+  });
+  for(var i=0;i<diffBtns.length;i++)
+    diffBtns[i].classList.toggle('on',diffBtns[i].getAttribute('data-diff')===settings.difficulty);
+  for(var j=0;j<qualityBtns.length;j++)
+    qualityBtns[j].classList.toggle('on',qualityBtns[j].getAttribute('data-quality')===settings.quality);
+  for(var k=0;k<sensBtns.length;k++)
+    sensBtns[k].classList.toggle('on',Math.abs(parseFloat(sensBtns[k].getAttribute('data-sens'))-settings.sensitivity)<.01);
+  $('trailRow').hidden=!save.parentsFireflies;
+}
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden&&(mode==='adult'||mode==='larva'||mode==='pupa')&&$('menuScreen').hidden)togglePause();
+  if(document.hidden){
+    persistSave();persistSettings();
+    if((mode==='adult'||mode==='larva'||mode==='pupa')&&$('menuScreen').hidden)togglePause();
+  }
   resetInput();
 });
 window.addEventListener('blur',function(){resetInput()});
-window.addEventListener('pagehide',function(){resetInput()});
+window.addEventListener('pagehide',function(){persistSave();resetInput()});
 
 /* ---------- pohyb ---------- */
 /* Kolízie komára s pevnými 3D objektmi (rovina letu, normalizované
@@ -2299,16 +2758,14 @@ var COLLIDERS_BOX=[
   [.535,.60,.552,1.0],   /* čelo postele */
   [.54,.83,1.0,1.0],     /* posteľ, matrac, perina */
   [.44,.70,.54,1.0],     /* nočný stolík */
-  [.085,.905,.225,1.0],  /* stolík s miskou */
-  [.095,.90,.185,1.0],   /* kvetináč */
-  [.14,.015,.305,.055]   /* polica s knihami */
+  [.02,.86,.20,1.0],     /* skriňa / komoda vľavo dole */
+  [.24,.90,.42,1.0],     /* písací stôl */
+  [.03,.015,.20,.055]    /* knižnica hore vľavo */
 ];
 var COLLIDERS_ELL=[
   [.621,.785,.028,.058,'head'],
-  [.775,.80,.105,.028,'forearm'],
-  [.87,.80,.035,.045,'hand'],
-  [.471,.213,.032,.055,'zapper'],
-  [.965,.534,.05,.14,'fan'],
+  [.748,.80,.058,.026,'forearm'],
+  [.805,.80,.032,.042,'hand'],
   [.482,.665,.022,.04,'alarm']
 ];
 function collideAdult(){
@@ -2318,7 +2775,7 @@ function collideAdult(){
     var i,c;
     for(i=0;i<COLLIDERS_ELL.length;i++){
       c=COLLIDERS_ELL[i];
-      if(c[4]==='forearm'&&(actionHeld||P.sucking))continue;
+      if(c[4]==='forearm'&&(actionHeld||P.sucking||escapeState==='windup'||escapeState==='dash'))continue;
       var cx=c[0]*W,cy=c[1]*H,rx=c[2]*W+r,ry=c[3]*H+r;
       var dx=(P.x-cx)/rx,dy=(P.y-cy)/ry,q=dx*dx+dy*dy;
       if(q<1&&q>0.0001){
@@ -2359,7 +2816,9 @@ function movePlayer(dt,accel,maxSpd,drag){
   if(ix||iy){
     var km=Math.sqrt(ix*ix+iy*iy);ix/=km;iy/=km;hasInput=true;swimTarget=null;
   }else if(joyVec.active&&(joyVec.x||joyVec.y)){
-    ix=joyVec.x;iy=joyVec.y;hasInput=true;swimTarget=null;
+    var sens=settings.sensitivity||1;
+    ix=clamp(joyVec.x*sens,-1,1);iy=clamp(joyVec.y*sens,-1,1);
+    hasInput=true;swimTarget=null;
   }else if(swimTarget&&mode==='larva'){
     var dx=swimTarget.x-P.x,dy=swimTarget.y-P.y,d=Math.sqrt(dx*dx+dy*dy);
     if(d<20){swimTarget=null}
@@ -2370,37 +2829,45 @@ function movePlayer(dt,accel,maxSpd,drag){
   }
   if(P.stun>0)hasInput=false;
   var tx=hasInput?ix*maxSpd:0,ty=hasInput?iy*maxSpd*(mode==='adult'?.8:1):0;
-  if(hasInput&&mode==='adult'&&dashT<=0){
-    /* presné pristátie: pri ruke/miske strop rýchlosti, žiadny magnet */
-    var targets=[ARM,BOWL];
-    for(var ti=0;ti<2;ti++){
-      var tg=targets[ti],mdx=(P.x-tg.x)/(tg.rx*1.7),mdy=(P.y-tg.y)/(tg.ry*2.6);
-      var metric=Math.sqrt(mdx*mdx+mdy*mdy);
-      if(metric<1){
-        var capA=70+90*metric,ts=Math.sqrt(tx*tx+ty*ty);
-        if(ts>capA){tx*=capA/ts;ty*=capA/ts}
-      }
+  var escaping=mode==='adult'&&escapeState!=='none';
+  if(escaping){
+    /* samostatný stav úteku: bežný cieľ rýchlosti ho nezruší */
+    var es=escapeSpeed();
+    tx=escapeDir.x*es;ty=escapeDir.y*es;hasInput=true;
+  }else if(mode==='adult'){
+    /* presné pristátie + jemná asistencia len pri držanej akcii pri ruke */
+    var mdx=(P.x-ARM.x)/(ARM.rx*1.7),mdy=(P.y-ARM.y)/(ARM.ry*2.6);
+    var metric=Math.sqrt(mdx*mdx+mdy*mdy);
+    if(metric<1&&hasInput){
+      var capA=80+100*metric,ts=Math.sqrt(tx*tx+ty*ty);
+      if(ts>capA){tx*=capA/ts;ty*=capA/ts}
+    }
+    if(actionHeld&&metric<1.25&&P.stun<=0){
+      var lx=ARM.x-P.x,ly=(ARM.y-8)-P.y,ld=Math.sqrt(lx*lx+ly*ly)||1;
+      tx+=lx/ld*55;ty+=ly/ld*55;
     }
   }
   var dvx=tx-P.vx,dvy=ty-P.vy,dv=Math.sqrt(dvx*dvx+dvy*dvy);
-  var maxDv=(hasInput?accel:accel*1.9)*dt;   /* brzdenie rýchlejšie než rozbeh */
-  if(dashT>0&&!hasInput)maxDv=accel*.35*dt;  /* únik dobehne, potom hover */
+  var maxDv=(escaping?9000:(hasInput?accel:accel*1.9))*dt;
   if(dv>maxDv&&dv>0){dvx*=maxDv/dv;dvy*=maxDv/dv}
   P.vx+=dvx;P.vy+=dvy;
-  if(!hasInput&&dashT<=0){
+  if(!hasInput&&escapeState==='none'){
     var damp=Math.exp(-dt*6.5);
     P.vx*=damp;P.vy*=damp;
     if(Math.abs(P.vx)<3)P.vx=0;
     if(Math.abs(P.vy)<3)P.vy=0;
   }
-  var sp=Math.sqrt(P.vx*P.vx+P.vy*P.vy),cap=maxSpd*(dashT>0?1.9:1.15);
-  if(sp>cap&&dashT<=0){P.vx*=cap/sp;P.vy*=cap/sp;sp=cap}
-  P.x+=P.vx*dt;P.y+=P.vy*dt;
-  if(P.x<26){P.x=26;if(P.vx<0)P.vx=0}
-  if(P.x>W-26){P.x=W-26;if(P.vx>0)P.vx=0}
-  if(P.y<26){P.y=26;if(P.vy<0)P.vy=0}
-  if(P.y>H-24){P.y=H-24;if(P.vy>0)P.vy=0}
-  collideAdult();
+  var sp=Math.sqrt(P.vx*P.vx+P.vy*P.vy),cap=maxSpd*1.15;
+  if(sp>cap&&escapeState==='none'){P.vx*=cap/sp;P.vy*=cap/sp;sp=cap}
+  var slices=escaping?4:1,sdt2=dt/slices;
+  for(var si2=0;si2<slices;si2++){
+    P.x+=P.vx*sdt2;P.y+=P.vy*sdt2;
+    if(P.x<26){P.x=26;if(P.vx<0)P.vx=0}
+    if(P.x>W-26){P.x=W-26;if(P.vx>0)P.vx=0}
+    if(P.y<26){P.y=26;if(P.vy<0)P.vy=0}
+    if(P.y>H-24){P.y=H-24;if(P.vy>0)P.vy=0}
+    collideAdult();
+  }
   if(hasInput&&Math.abs(ix)>.28)P.face=ix>0?1:-1;
   else if(Math.abs(P.vx)>70)P.face=P.vx>0?1:-1;
   P.wing+=dt*(18+sp*.09);
@@ -2421,8 +2888,9 @@ function updateLarva(dt){
       a.gone=true;P.eaten++;score+=40;
       burst(a.x,a.y,'#3fd68f',14,130);beep(660,.16,'sine',.12,990);
       floater(a.x,a.y-22,'Mňam! '+P.eaten+'/5','#8ff5bd');
-      setObjective((lang==='en'?'Larva: eat 5 algae (':'Larva: zjedz 5 rias (')+P.eaten+'/5)',lang==='en'?'Then Level 2: the pupa at sunset.':'Potom Level 2: kukla pri západe slnka.');
-      if(P.eaten>=5){score+=200;startPupa(false);return}
+      setObjective((lang==='en'?'Eat 5 algae (':'Zjedz 5 rias (')+P.eaten+'/5)',lang==='en'?'Then the pupa at sunset.':'Potom kukla pri západe slnka.');
+      if(P.eaten===3){setCheckpoint(1);floater(P.x,P.y-52,iconTextCheckpoint(),'#ffd23f')}
+      if(P.eaten>=5){score+=200;completeLevel(1);startPupa(false);return}
     }
   }
   // ryba
@@ -2451,6 +2919,8 @@ function updatePupa(dt){
   }else P.oxygen-=3*dt;
   if(P.oxygen<=0){P.oxygen=45;hurt(lang==='en'?'The trumpets need air! ':'Trúbky potrebujú vzduch! ',0,-240)}
   var nearSurface=P.y<surfaceY()+81;
+  if(pupa.progress>=50&&levelStage<1){setCheckpoint(1);
+    floater(P.x,P.y-52,'Checkpoint','#ffd23f')}
   if(actionHeld){
     pupa.progress=Math.min(100,pupa.progress+dt*(nearSurface?10.5:4.5));
     if(Math.random()<dt*9)burst(P.x+rand(-24,24),P.y+rand(-14,18),'#ffe9a8',2,70);
@@ -2465,23 +2935,30 @@ function updatePupa(dt){
   updateHUD();
 }
 
-/* ---------- aktualizácia: dospelý ---------- */
+/* ---------- aktualizácia: dospelý (prvá miestnosť) ---------- */
+function advanceRoomStage(stage){
+  if(stage<=levelStage)return;
+  levelStage=stage;
+  setCheckpoint(stage);
+  roomObjective();bioKey='';
+  floater(P.x,P.y-56,'Checkpoint','#ffd23f');
+  beep(784,.25,'sine',.08,1175);
+}
 function updateAdult(dt){
-  dayTimer-=dt;
-  if(dayTimer<=0){gameOver('Vyšlo slnko a ty si nestihol naklásť vajíčka. Komáre lovia v noci, nie cez deň.');return}
   if(P.invuln>0)P.invuln-=dt;
-  if(zapCool>0)zapCool-=dt;
   if(dashCool>0)dashCool-=dt;
   if(dashT>0)dashT-=dt;
+  if(roomRevealT>0)roomRevealT-=dt;
+  updateEscape(dt);
+  fan.power=0; /* v prvej miestnosti nie je ventilátor, lampa ani pavúk */
 
   var onArm=inEllipse(P.x,P.y,ARM)||
     (actionHeld&&inEllipse(P.x,P.y,{x:ARM.x,y:ARM.y,rx:ARM.rx*1.12,ry:ARM.ry*1.35}));
-  var inBowl=inEllipse(P.x,P.y,BOWL);
-  P.sucking=!!(actionHeld&&onArm&&P.stun<=0&&P.blood<100);
-  /* animácia pristátia a cucania (3D) */
+  P.sucking=!!(actionHeld&&onArm&&P.stun<=0&&P.blood<100&&escapeState==='none');
   if(P.sucking&&!wasSucking){
-    bitePt={x:clamp(P.x,ARM.x-ARM.rx+30,ARM.x+ARM.rx-30),y:ARM.y-14};
+    bitePt={x:clamp(P.x,ARM.x-ARM.rx*.45,ARM.x+ARM.rx*.45),y:ARM.y-14};
     beep(1400,.07,'sine',.05,900);
+    if(levelStage<3)advanceRoomStage(3);
   }
   if(!P.sucking&&wasSucking&&suckBlend>.55){
     burst(P.x+P.face*26,P.y+14,'#ff4d5e',5,70);
@@ -2489,117 +2966,73 @@ function updateAdult(dt){
   }
   wasSucking=P.sucking;
   suckBlend=clamp(suckBlend+(P.sucking?dt*2.4:-dt*3.2),0,1);
+  layBlend=0;
   if(P.sucking){pumpPhase+=dt*5.7;weltAmt=Math.min(1,weltAmt+dt*.16)}
   else weltAmt=Math.max(0,weltAmt-dt*.05);
 
   if(P.sucking){
     P.vx=0;P.vy=0;
     P.blood=Math.min(100,P.blood+13*dt);
-    P.itch+=dt*(.55+day*.07);
+    P.itch+=dt*(.5+assistLevel*-.06);
     score+=dt*6;gulpT-=dt;
     if(gulpT<=0){gulpT=.45;bites++;beep(240,.18,'sine',.10,110);
-      floater(P.x+rand(-14,14),P.y-30,['Mňam! ','Svrbí ho…','Ešte trošku!','Dobrá krv!'][Math.floor(rand(0,4))],'#ffb3ba');}
-    if(P.blood>=requiredBlood&&P.blood<requiredBlood+2)
-      setObjective('Brucho je plné dosť!','Leť k miske s vodou vľavo dole a drž KLÁSŤ VAJÍČKA.');
-    if(P.blood>=100)setObjective('Brucho máš na prasknutie!','Rýchlo k miske s vodou a naklaď vajíčka.');
+      floater(P.x+rand(-14,14),P.y-30,
+        (lang==='en'?['Yum!','He itches…','A little more!','Good blood!']
+                    :['Mňam!','Svrbí ho…','Ešte trošku!','Dobrá krv!'])[Math.floor(rand(0,4))],
+        '#ffb3ba');}
+    if(P.blood>=20&&levelStage===3&&(!sessionCheckpoint||sessionCheckpoint.blood<20))
+      setCheckpoint(3);
+    if(P.blood>=requiredBlood&&levelStage<4){
+      advanceRoomStage(4);
+      showCaption(lang==='en'
+        ?'Full. Now <b>escape to the window</b> before he wakes.'
+        :'Plná. Teraz <b>ujdi k oknu</b>, kým sa nezobudí.',4200);
+    }
   }else{
     P.itch=Math.max(0,P.itch-dt*.25);
     if(P.stun>0)P.stun-=dt;
-    var heavy=1-(P.blood/100)*.22; /* plné brucho = o niečo pomalší let, žiadny drift */
-    movePlayer(dt,1700*heavy,(P.energy>0?345:190)*heavy,.90);
+    var heavy=1-(P.blood/100)*.18;
+    movePlayer(dt,1700*heavy,(P.energy>0?345:250)*heavy,.90);
   }
 
-  // kladenie vajíčok
-  layBlend=clamp(layBlend+((actionHeld&&inBowl&&P.blood>=requiredBlood&&P.stun<=0)?dt*2.2:-dt*3),0,1);
-  if(actionHeld&&inBowl&&P.blood>=requiredBlood&&P.stun<=0){
-    P.laying+=dt;P.vx=0;P.vy=0;
-    if(Math.random()<dt*10)burst(P.x,P.y+16,'#ffe9a8',2,50);
-    setObjective((lang==='en'?'Laying an egg raft… ':'Kladieš plť vajíčok… ')+Math.round(P.laying/2.4*100)+' %',lang==='en'?'Eggs stand upright and float together.':'Vajíčka stoja vzpriamene a plávajú spolu.');
-    if(P.laying>=2.4){
-      var laid=Math.round(P.blood*1.4);
-      eggsTotal+=laid;score+=laid*4;P.blood=0;P.laying=0;P.itch=0;
-      burst(BOWL.x,BOWL.y-8,'#ffe9a8',42,210);beep(880,.4,'sine',.14,1320);
-      nextDay();return;
-    }
-  }else P.laying=Math.max(0,P.laying-dt*1.5);
+  /* energia: tutoriál netrestá hladom, len mierne spomalí */
+  P.energy=Math.max(18,P.energy-dt*.55*diffEnergy());
 
-  // energia a nektár
-  P.energy-=dt*1.35*diffEnergy();
-  if(P.energy<=0){P.energy=0;P.hp-=dt*.12;
-    if(Math.random()<dt*2)floater(P.x,P.y-34,'Hladný a slabý! ','#ffd23f');
-    if(P.hp<=0){gameOver('Zomrel si od hladu. Aj komár potrebuje nektár z kvetov.');return}}
-  for(var i=0;i<flowers.length;i++){var f=flowers[i];
-    if(!f.nectar){f.t-=dt;if(f.t<=0)f.nectar=true;continue}
-    if(dist(P.x,P.y,f.x,f.y)<34){
-      f.nectar=false;f.t=9;P.energy=Math.min(100,P.energy+38);score+=25;
-      burst(f.x,f.y,'#ffd23f',16,140);beep(990,.2,'sine',.12,1480);
-      floater(f.x,f.y-28,'Nektár! +energia ','#ffd23f');
-    }
+  /* sekvenčné ciele: jeden aktívny naraz */
+  if(levelStage===0&&P.x>W*.2)advanceRoomStage(1);
+  else if(levelStage===1&&dist(P.x,P.y,ARM.x,ARM.y)<W*.3)advanceRoomStage(2);
+  else if(levelStage===4&&P.x<95&&P.y>120&&P.y<410&&
+      secretCharge<=.35&&fireflyMode!=='gather'&&
+      fireflyMode!=='parents'&&fireflyMode!=='parents2'){
+    finishChapter();return;
   }
+  if(typeof updateFireflies==='function')updateFireflies(dt);
 
-  // ventilátor: predvarovanie 0,8 s, nábeh, plná sila, doznievanie.
-  // Jasný herný efekt, nikdy skrytý drift; pri cicaní/kladení/omráčení
-  // sa rýchlosť nehromadí.
-  fan.t-=dt;
-  if(fan.t<=0&&fan.gust<=0&&fan.warn<=0){
-    fan.warn=.8;fan.t=rand(12,17);
-    floater(W*.79,H*.35,lang==='en'?'Draught coming!':'Prichádza prievan!','#bfe9ff');
-    beep(240,.5,'sine',.045,150);
-  }
-  if(fan.warn>0){
-    fan.warn-=dt;fan.power=Math.min(.18,fan.power+dt*.2);
-    if(fan.warn<=0)fan.gust=2.7;
-  }else if(fan.gust>0){
-    fan.gust-=dt;
-    var gustAge=2.7-fan.gust;
-    fan.power=gustAge<.5?gustAge/.5:(fan.gust<.6?fan.gust/.6:1);
-    if(!P.sucking&&layBlend<.3&&P.stun<=0){
-      var falloff=.45+.55*clamp(P.x/W,0,1); /* silnejšie pri ventilátore vpravo */
-      P.vx-=220*fan.power*falloff*dt;
-      P.vy+=Math.sin(time*7)*55*fan.power*dt;
-    }
-  }else fan.power=Math.max(0,fan.power-dt*1.6);
-
-  // elektrická lampa
-  if(dist(P.x,P.y,ZAPPER.x,ZAPPER.y)<ZAPPER.r&&zapCool<=0){
-    zapCool=1.4;burst(P.x,P.y,'#ffe45e',26,260);beep(1400,.22,'square',.08,300);
-    var dx=P.x-ZAPPER.x,dy=P.y-ZAPPER.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));
-    hurt('Bzzzt! Elektrická lampa! ',dx/d*430,dy/d*430);
-    if(mode==='over')return;
-  }
-
-  // pavúk
-  spider.phase+=dt*.55;
-  spider.y=H*.25+Math.sin(spider.phase)*H*.13;
-  spider.x=W*.123+Math.sin(spider.phase*.7)*26;
-  if(dist(P.x,P.y,spider.x,spider.y)<40){
-    hurt('Pavúk ťa chytil! ',(P.x-spider.x)*5,240);
-    if(mode==='over')return;
-  }
-
-  // ruka človeka
+  /* ruka človeka: férové varovanie, assist po opakovaných úmrtiach */
   hand.cool-=dt;
   if(hand.state==='idle'){
-    var trigger=(P.sucking&&P.itch>1)||(day>=2&&hand.cool<=0&&Math.random()<dt*.10);
+    var trigger=P.sucking&&P.itch>1;
     if(trigger&&hand.cool<=0){
       hand.state='warn';hand.x=P.x;hand.y=P.y;
-      hand.t=Math.max(.42,1.02-day*.09)*diffHand();
-      floater(P.x,P.y-46,'Svrbí ho! ','#ffd23f');beep(520,.15,'sine',.08,760);
+      hand.t=(.98+assistLevel*.22)*diffHand();
+      floater(P.x,P.y-46,lang==='en'?'He itches! Tap ESCAPE!':'Svrbí ho! Ťukni ÚNIK!','#ffd23f');
+      beep(520,.15,'sine',.08,760);
       if(settings.vib&&navigator.vibrate)navigator.vibrate(35);
     }
   }else if(hand.state==='warn'){
     hand.t-=dt;
     if(hand.t<=0){
       hand.state='slap';hand.t=.34;shake=7;noiseBurst(.22,.4);
-      if(dist(P.x,P.y,hand.x,hand.y)<82){
-        P.blood=Math.max(0,P.blood-16);P.itch=0;
-        hurt('PLESK! Trafil ťa! ',(P.x-hand.x)*5,-330);
-        if(mode==='over')return;
+      if(dist(P.x,P.y,hand.x,hand.y)<82&&escapeState==='none'){
+        P.blood=Math.max(0,P.blood-12);P.itch=0;
+        hurt(lang==='en'?'SLAP! He hit you!':'PLESK! Trafil ťa!',(P.x-hand.x)*5,-330);
+        if(mode==='dead')return;
       }else{
-        dodges++;score+=60;P.itch=Math.max(0,P.itch-.7);
-        floater(hand.x,hand.y-56,'Minul!  +60','#8ff5bd');beep(760,.2,'sine',.12,1140);
+        dodges++;score+=60;P.itch=Math.max(0,P.itch-.8);
+        floater(hand.x,hand.y-56,lang==='en'?'You escaped! +60':'Ušla si! +60','#8ff5bd');
+        beep(760,.2,'sine',.12,1140);
       }
-      hand.cool=Math.max(1.6,3.4-day*.3);
+      hand.cool=2.6+assistLevel*.5;
     }
   }else if(hand.state==='slap'){
     hand.t-=dt;if(hand.t<=0)hand.state='idle';
@@ -2804,23 +3237,25 @@ function drawRoom(){
   ctx.fillStyle='rgba(255,255,255,.05)';
   for(var x=30;x<W;x+=64)for(var y=28;y<430;y+=64){ellipse(x+(y%128?18:0),y,4,4);ctx.fill()}
   // okno s mesiacom
-  ctx.fillStyle='#0a1a2e';rr(742,36,176,196,14);ctx.fill();
-  ctx.strokeStyle='#5a4632';ctx.lineWidth=10;rr(742,36,176,196,14);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(830,36);ctx.lineTo(830,232);ctx.moveTo(742,134);ctx.lineTo(918,134);ctx.stroke();
-  ctx.fillStyle='#f7e8b0';ellipse(872,84,27,27);ctx.fill();
-  ctx.fillStyle='#0a1a2e';ellipse(884,76,23,23);ctx.fill();
+  ctx.fillStyle='#0a1a2e';rr(36,36,190,220,14);ctx.fill();
+  ctx.strokeStyle='#5a4632';ctx.lineWidth=10;rr(36,36,190,220,14);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(131,36);ctx.lineTo(131,256);ctx.moveTo(36,146);ctx.lineTo(226,146);ctx.stroke();
+  ctx.fillStyle='#f7e8b0';ellipse(178,88,27,27);ctx.fill();
+  ctx.fillStyle='#0a1a2e';ellipse(190,80,23,23);ctx.fill();
   ctx.fillStyle='#fff';
-  [[772,70],[800,112],[770,180],[886,170],[852,205]].forEach(function(s,i){
+  [[66,70],[96,112],[64,190],[190,180],[156,215]].forEach(function(s,i){
     var tw=2+Math.sin(time*3+i*2)*1.2;ellipse(s[0],s[1],tw,tw);ctx.fill();});
   // podlaha
   ctx.fillStyle='#4a3524';ctx.fillRect(0,520,W,80);
   ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=3;
   for(var fx=0;fx<W;fx+=120){ctx.beginPath();ctx.moveTo(fx,520);ctx.lineTo(fx-30,H);ctx.stroke()}
-  drawPlant();drawBowl();drawZapper();drawWebSpider();drawFan();drawBed();
+  /* nábytok väčšej izby */
+  ctx.fillStyle='#4a3828';rr(250,120,120,400,8);ctx.fill();
+  ctx.fillStyle='#5a4632';rr(390,360,150,18,6);ctx.fill();ctx.fillRect(402,378,14,142);ctx.fillRect(512,378,14,142);
+  drawBed();
   if(hand.state==='warn')drawWarn();
   drawMosquito();
   if(hand.state==='slap')drawHand();
-  if(fan.gust>0)drawWind();
 }
 function drawPlant(){
   ctx.fillStyle='#b3543a';
@@ -3048,7 +3483,7 @@ function mesh3(geo,material,x,y,z,parent){
 }
 function limb3(a,b,r,material,parent){
   var dir=new THREE.Vector3().subVectors(b,a),len=dir.length();
-  var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.82,len,7),material);
+  var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.82,len,18),material);
   m.position.copy(a).addScaledVector(dir,.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
   if(parent)parent.add(m);return m;
@@ -3198,7 +3633,7 @@ function skinMaterial(tint,rough){
     color:tint||0xffffff,map:tx.map,bumpMap:tx.bump,bumpScale:.06,
     roughness:rough==null?.74:rough,metalness:0,
     sheen:.18,sheenRoughness:.8,sheenColor:new THREE.Color(0xffc9a3),
-    clearcoat:.02,clearcoatRoughness:.9,
+    clearcoat:0,clearcoatRoughness:.9,
     emissive:new THREE.Color(0x140806),emissiveIntensity:.18});
   skinMats.push(m);loadSkinTextures();
   return m;
@@ -3282,16 +3717,9 @@ function buildFinger(parent,x,y,z,len,rad,skin,nailMat,rotZ,rotY,curl){
     seg.rotation.z=Math.PI/2;seg.scale.set(1,1,.88);
     var knuckle=mesh3(new THREE.SphereGeometry(r*1.04,14,10),skin,0,r*.18,0,joint);
     knuckle.scale.set(.9,.75,.95);
-    if(i<2){
-      var crease=mesh3(new THREE.TorusGeometry(r*.96,r*.13,6,16),
-        mat3(0xc98d64,.7),sl*.92,0,0,joint);
-      crease.rotation.y=Math.PI/2;crease.scale.set(1,1,.9);
-    }else{
-      var nail=mesh3(new THREE.SphereGeometry(r*.82,16,12),nailMat,sl*.78,r*.62,0,joint);
-      nail.scale.set(1.25,.34,.92);nail.rotation.z=-.18;
-      var cuticle=mesh3(new THREE.TorusGeometry(r*.55,r*.16,6,14,Math.PI),
-        mat3(0xd9a37e,.65),sl*.42,r*.66,0,joint);
-      cuticle.rotation.set(0,Math.PI/2,Math.PI/2);
+    if(i===2){
+      var nail=mesh3(new THREE.SphereGeometry(r*.78,16,12),nailMat,sl*.74,r*.58,0,joint);
+      nail.scale.set(1.2,.3,.88);nail.rotation.z=-.18;
     }
     cx+=Math.cos(ang)*sl;cy+=Math.sin(ang)*sl;
     ang-=(curl||.16)*(i===0?.55:1);
@@ -3328,29 +3756,30 @@ function buildRoom3D(){
 
   scene3.add(new THREE.HemisphereLight(0x8fb4d8,0x3a2a1e,.5));
   var moon=new THREE.DirectionalLight(0xbfd9ff,2.3);
-  moon.position.set(6.5,6,-2.5);moon.castShadow=true;
+  moon.position.set(-8.5,7.5,-3.5);moon.castShadow=true;
   moon.shadow.mapSize.set(1024,1024);
-  moon.shadow.camera.left=-11;moon.shadow.camera.right=11;
-  moon.shadow.camera.top=9;moon.shadow.camera.bottom=-3;
-  moon.shadow.camera.far=30;moon.shadow.bias=-0.0015;
+  moon.shadow.camera.left=-13;moon.shadow.camera.right=13;
+  moon.shadow.camera.top=10;moon.shadow.camera.bottom=-3;
+  moon.shadow.camera.far=34;moon.shadow.bias=-0.0015;
   scene3.add(moon);scene3.add(moon.target);
-  moon.target.position.set(-1,1.2,1.5);
-  var warm=new THREE.PointLight(0xffc98a,24,17,1.9);
-  warm.position.set(-1.5,6.1,2.6);scene3.add(warm);
+  moon.target.position.set(2.5,1.2,.5);
+  var warm=new THREE.PointLight(0xffc98a,20,16,1.9);
+  warm.position.set(-.1,3.6,-2.9);scene3.add(warm);
   rimLight=new THREE.PointLight(0xffe2b8,4,6,1.8);scene3.add(rimLight);
 
   var wallMat=mat3(0x3a5878,.95), wallMat2=mat3(0x304c6c,.95);
   themeMats.wall=wallMat;themeMats.wall2=wallMat2;
-  var floor=mesh3(new THREE.PlaneGeometry(20,12),
-    new THREE.MeshStandardMaterial({map:woodTexture(),roughness:.85}),0,0,0,scene3);
+  /* väčšia prvá spálňa: 5,8 × 4,6 m, strop 2,75 m (1 jednotka = 0,25 m) */
+  var floor=mesh3(new THREE.PlaneGeometry(23.2,18.4),
+    new THREE.MeshStandardMaterial({map:woodTexture(),roughness:.85}),0,0,3.6,scene3);
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
-  var back=mesh3(new THREE.PlaneGeometry(20,10.8),wallMat,0,5.4,-4.8,scene3);
+  var back=mesh3(new THREE.PlaneGeometry(23.2,11),wallMat,0,5.5,-5.6,scene3);
   back.receiveShadow=true;
-  var left=mesh3(new THREE.PlaneGeometry(12,10.8),wallMat2,-9.7,5.4,0,scene3);
+  var left=mesh3(new THREE.PlaneGeometry(18.4,11),wallMat2,-11.6,5.5,3.6,scene3);
   left.rotation.y=Math.PI/2;
-  var right=mesh3(new THREE.PlaneGeometry(12,10.8),wallMat2,9.7,5.4,0,scene3);
+  var right=mesh3(new THREE.PlaneGeometry(18.4,11),wallMat2,11.6,5.5,3.6,scene3);
   right.rotation.y=-Math.PI/2;
-  var ceil=mesh3(new THREE.PlaneGeometry(20,12),mat3(0x1b2c42,.95),0,10.8,0,scene3);
+  var ceil=mesh3(new THREE.PlaneGeometry(23.2,18.4),mat3(0x1b2c42,.95),0,11,3.6,scene3);
   ceil.rotation.x=Math.PI/2;
   /* tapeta ako textúra (nie stovky objektov) */
   var wallTex=canvasTex(256,function(g,n){
@@ -3365,13 +3794,17 @@ function buildRoom3D(){
   wallMat.map=wallTex;wallMat.bumpMap=wallTex;wallMat.bumpScale=.12;
   wallMat2.map=wallTex;
   /* koberec */
-  var rug=mesh3(new THREE.CircleGeometry(2.6,36),mat3(0x27586b,.98),-1.6,.015,1.6,scene3);
-  rug.rotation.x=-Math.PI/2;rug.scale.set(1.5,1,1);rug.receiveShadow=true;
-  var rug2=mesh3(new THREE.CircleGeometry(2.15,36),mat3(0x2f6a7d,.98),-1.6,.02,1.6,scene3);
-  rug2.rotation.x=-Math.PI/2;rug2.scale.set(1.5,1,1);rug2.receiveShadow=true;
+  var rug=mesh3(new THREE.PlaneGeometry(10.4,7.2),mat3(0x27586b,.98),-1.2,.015,.9,scene3);
+  rug.rotation.x=-Math.PI/2;rug.receiveShadow=true;
+  var rug2=mesh3(new THREE.PlaneGeometry(9.4,6.2),mat3(0x2f6a7d,.98),-1.2,.02,.9,scene3);
+  rug2.rotation.x=-Math.PI/2;rug2.receiveShadow=true;
+  /* soklové lišty */
+  mesh3(new THREE.BoxGeometry(23.2,.32,.12),mat3(0xd8dee2,.9),0,.16,-5.53,scene3);
+  mesh3(new THREE.BoxGeometry(.12,.32,18.4),mat3(0xd8dee2,.9),-11.53,.16,3.6,scene3);
+  mesh3(new THREE.BoxGeometry(.12,.32,18.4),mat3(0xd8dee2,.9),11.53,.16,3.6,scene3);
 
   /* okno s mesiacom */
-  var winG=new THREE.Group();winG.position.set(6.9,6.6,-4.72);winG.scale.set(1.63,1.73,1);scene3.add(winG);
+  var winG=new THREE.Group();winG.position.set(-7.6,6.35,-5.52);winG.scale.set(1.7,1.8,1);scene3.add(winG);
   var pane=mesh3(new THREE.PlaneGeometry(2.7,3.0),
     mat3(0x0d2138,.4,{emissive:0x1b3d63,emissiveIntensity:.9}),0,0,0,winG);
   var frameMat=mat3(0x5a4632,.8);
@@ -3394,12 +3827,22 @@ function buildRoom3D(){
   });
   mesh3(new THREE.CylinderGeometry(.045,.045,4.3,10),mat3(0x8a744a,.5),
     0,1.86,.18,winG).rotation.z=Math.PI/2;
-  var moonGlow=glowSprite(0x9fc8ff,5.2,.18);moonGlow.position.set(6.9,6.6,-4.3);scene3.add(moonGlow);
+  /* pootvorené krídlo: klinová štrbina, ktorou Sia vletela dnu */
+  var openWing=new THREE.Group();openWing.position.set(1.42,0,.12);openWing.rotation.y=-.42;winG.add(openWing);
+  var openPane=mesh3(new THREE.PlaneGeometry(1.3,3.0),
+    mat3(0x14304d,.35,{emissive:0x2a5a8a,emissiveIntensity:.75,transparent:true,opacity:.82}),
+    -.65,0,0,openWing);
+  [[-.65,1.52,1.36,.12],[-.65,-1.52,1.36,.12],[-1.3,0,.12,3.1]].forEach(function(b){
+    mesh3(new THREE.BoxGeometry(b[2],b[3],.1),frameMat,b[0],b[1],.04,openWing);
+  });
+  mesh3(new THREE.BoxGeometry(3.3,.16,.5),frameMat,0,-1.68,.28,winG); /* parapet */
+  var moonGlow=glowSprite(0x9fc8ff,6.2,.2);moonGlow.position.set(-7.6,6.35,-5.0);scene3.add(moonGlow);
+  var warmGlow=glowSprite(0xffc98a,3.2,.13);warmGlow.position.set(-.1,3.5,-2.7);scene3.add(warmGlow);
   /* mesačný lúč cez okno – filmové svetlo */
   var shaft=mesh3(new THREE.PlaneGeometry(4.6,8.5),
     new THREE.MeshBasicMaterial({color:0x9fc8ff,transparent:true,opacity:.045,
-      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),5.2,4.4,-2.2,scene3);
-  shaft.rotation.set(.5,0,-.42);shaft.renderOrder=1;
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),-5.0,4.5,-3.6,scene3);
+  shaft.rotation.set(.5,0,.48);shaft.renderOrder=1;
   /* atmosférický rozptyl: lacné aditívne plochy, žiadny postprocessing.
      Mesačné svetlo cez žalúzie + kužeľ teplej lampy + prach v lúči.
      Pri cicaní ustúpi, na nižšej kvalite sa vypne. */
@@ -3411,22 +3854,22 @@ function buildRoom3D(){
   }
   atmoMats.push(shaft.material);shaft.material.userData.base=.045;
   for(var bi2=0;bi2<6;bi2++){
-    var blind=mesh3(new THREE.PlaneGeometry(3.9,.34),
-      atmoMat(0xa9d2ff,.05-bi2*.004),5.55-bi2*.28,6.35-bi2*.62,-2.55+bi2*.34,atmoGroup);
-    blind.rotation.set(.5,0,-.42);blind.renderOrder=1;
+    var blind=mesh3(new THREE.PlaneGeometry(4.4,.36),
+      atmoMat(0xa9d2ff,.055-bi2*.005),-6.9+bi2*.55,6.5-bi2*.66,-4.7+bi2*.4,atmoGroup);
+    blind.rotation.set(.5,0,.48);blind.renderOrder=1;
   }
-  var lampCone=mesh3(new THREE.ConeGeometry(2.5,5.6,28,1,true),
-    atmoMat(0xffc98a,.038),-1.5,3.6,2.2,atmoGroup);
+  var lampCone=mesh3(new THREE.ConeGeometry(1.7,3.4,28,1,true),
+    atmoMat(0xffc98a,.04),-.1,2.2,-2.85,atmoGroup);
   lampCone.rotation.x=.12;lampCone.renderOrder=1;
   var lampHalo=glowSprite(0xffd9ae,3.4,.16);
-  lampHalo.position.set(-1.5,6.0,2.5);atmoGroup.add(lampHalo);
+  lampHalo.position.set(-.1,3.5,-2.8);atmoGroup.add(lampHalo);
   atmoMats.push(lampHalo.material);lampHalo.material.userData.base=.16;
   var shaftDustN=110,sdPos=new Float32Array(shaftDustN*3);
   for(var sdi=0;sdi<shaftDustN;sdi++){
     var tt=(sdi*37%100)/100;
-    sdPos[sdi*3]=6.7-tt*3.6+rand(-.7,.7);
-    sdPos[sdi*3+1]=7.4-tt*5.4+rand(-.5,.5);
-    sdPos[sdi*3+2]=-3.9+tt*2.6+rand(-.5,.5);
+    sdPos[sdi*3]=-7.5+tt*4.6+rand(-.8,.8);
+    sdPos[sdi*3+1]=7.6-tt*5.2+rand(-.5,.5);
+    sdPos[sdi*3+2]=-5.1+tt*2.8+rand(-.5,.5);
   }
   var sdGeo=new THREE.BufferGeometry();
   sdGeo.setAttribute('position',new THREE.BufferAttribute(sdPos,3));
@@ -3439,29 +3882,29 @@ function buildRoom3D(){
 
   /* plagát, hodiny, polica */
   var poster=mesh3(new THREE.PlaneGeometry(1.5,1.9),
-    new THREE.MeshStandardMaterial({map:posterTexture(),roughness:.9}),-2.1,6.4,-4.74,scene3);
-  mesh3(new THREE.BoxGeometry(1.62,2.02,.06),frameMat,-2.1,6.4,-4.78,scene3);
-  var clockG=new THREE.Group();clockG.position.set(3.1,8.2,-4.7);scene3.add(clockG);
+    new THREE.MeshStandardMaterial({map:posterTexture(),roughness:.9}),-1.6,6.7,-5.52,scene3);
+  mesh3(new THREE.BoxGeometry(1.62,2.02,.06),frameMat,-1.6,6.7,-5.56,scene3);
+  var clockG=new THREE.Group();clockG.position.set(3.4,8.4,-5.5);scene3.add(clockG);
   mesh3(new THREE.CylinderGeometry(.46,.46,.09,28),mat3(0xe8eef2,.6),0,0,0,clockG)
     .rotation.x=Math.PI/2;
   mesh3(new THREE.TorusGeometry(.46,.05,10,32),mat3(0xe23b4e,.6),0,0,.05,clockG);
   var handMat=mat3(0x10242e,.6);
   var hh=mesh3(new THREE.BoxGeometry(.05,.26,.03),handMat,.05,.09,.07,clockG);hh.rotation.z=-.7;
   var mh=mesh3(new THREE.BoxGeometry(.04,.38,.03),handMat,-.1,.12,.07,clockG);mh.rotation.z=.9;
-  var shelf=mesh3(new THREE.BoxGeometry(2.6,.1,.55),frameMat,-4.6,6.2,-4.5,scene3);
+  var shelf=mesh3(new THREE.BoxGeometry(2.6,.1,.55),frameMat,-4.3,6.5,-5.3,scene3);
   var bookCols=[0xe23b4e,0x0e8a7b,0xf5a623,0x4d7dd1,0x9b59c9,0xe8762d,0x3fae5f];
   bookCols.forEach(function(c,i){
     var bk=mesh3(new THREE.BoxGeometry(.24,.72+((i*37)%20)/60,.4),mat3(c,.85),
-      -5.7+i*.3,6.63,-4.5,scene3);
+      -5.4+i*.3,6.93,-5.3,scene3);
     if(i===6)bk.rotation.z=.22;
   });
 
-  buildBed3D();buildPlantBowl3D();buildZapper3D();buildSpiderFan3D();
+  buildBed3D();buildPlantBowl3D();buildFurniture3D();
   buildMosquito3D();buildParticles3D();buildDust3D();
 }
 
 function buildBed3D(){
-  var wood=mat3(0x5a4632,.8),skin=skinMaterial(0xffffff,.56),skin2=skinMaterial(0xf3d9c2,.6);
+  var wood=mat3(0x5a4632,.8),skin=skinMaterial(0xffffff,.68),skin2=skinMaterial(0xf3d9c2,.72);
   var bed=new THREE.Group();scene3.add(bed);
   var frame=mesh3(new THREE.BoxGeometry(8.6,.55,4.1),wood,5.0,.62,-1.15,bed);
   frame.castShadow=frame.receiveShadow=true;
@@ -3471,13 +3914,9 @@ function buildBed3D(){
   var matt=mesh3(new THREE.BoxGeometry(8.35,.5,3.85),mat3(0xe8eef2,.95),5.02,1.12,-1.15,bed);
   matt.castShadow=matt.receiveShadow=true;
   var pillow=mesh3(new THREE.SphereGeometry(1,32,22),fabricMaterial(0xe9edf1),1.78,1.48,-.92,bed);
-  pillow.scale.set(.98,.23,1.18);pillow.castShadow=pillow.receiveShadow=true;
-  var pillowSeam=mesh3(new THREE.TorusGeometry(1,.018,8,44),fabricMaterial(0xd4dbe2),1.78,1.5,-.92,bed);
-  pillowSeam.rotation.x=Math.PI/2;pillowSeam.scale.set(.98,1.18,1);
-  var headIndent=mesh3(new THREE.CircleGeometry(.52,28),
-    new THREE.MeshBasicMaterial({color:0x9fb0bc,transparent:true,opacity:.28,depthWrite:false}),
-    2.02,1.695,-.74,bed);
-  headIndent.rotation.x=-Math.PI/2;headIndent.scale.set(1,1.25,1);headIndent.renderOrder=1;
+  pillow.scale.set(.98,.34,1.18);pillow.castShadow=pillow.receiveShadow=true;
+  var pillow2=mesh3(new THREE.SphereGeometry(1,28,20),fabricMaterial(0xdfe6ec),1.78,1.42,-2.15,bed);
+  pillow2.scale.set(.95,.3,1.05);pillow2.castShadow=pillow2.receiveShadow=true;
   /* perina – dýchajúce kopčeky */
   blanket=new THREE.Group();bed.add(blanket);
   var blMat=fabricMaterial(0x2e7d8f),blMat2=fabricMaterial(0x35919f);
@@ -3500,8 +3939,10 @@ function buildBed3D(){
   var blanketEdge=mesh3(new THREE.CapsuleGeometry(.13,2.7,8,16),blMat2,3.02,1.62,-1.05,blanket);
   blanketEdge.rotation.x=Math.PI/2;blanketEdge.scale.set(1,1,.7);
   /* ===== človek v realistickej mierke: 1 jednotka = 0,25 m =====
-     Hlava ~24 cm, predlaktie ~10 cm hrubé, ruka ~19 cm, komár ~9 mm. */
-  personHead=new THREE.Group();personHead.position.set(2.02,1.92,-.66);personHead.rotation.set(-.1,.06,1.32);bed.add(personHead);
+     Hlava ~24 cm, predlaktie 28 cm, ruka ~19 cm. Hlava v bočnom
+     spánkovom profile na vankúši, žiadny torus na človeku/posteli. */
+  personHead=new THREE.Group();personHead.position.set(2.02,1.95,-.66);
+  personHead.rotation.set(-.05,.85,1.05);bed.add(personHead);
   var hairMat=hairMaterial(),nailMat=nailMaterial();
   var skull=mesh3(new THREE.SphereGeometry(.46,36,28),skin,0,.02,-.03,personHead);
   skull.scale.set(.79,1.02,.94);skull.castShadow=true;              /* lebka */
@@ -3517,18 +3958,15 @@ function buildBed3D(){
     /* ucho s vnútorným záhybom */
     var ear=mesh3(new THREE.SphereGeometry(.098,18,14),skin,sd*.355,-.04,-.05,personHead);
     ear.scale.set(.34,.88,.56);ear.rotation.z=sd*.12;
-    var earIn=mesh3(new THREE.TorusGeometry(.062,.016,8,18,Math.PI*1.35),skin2,
-      sd*.392,-.03,-.03,personHead);
-    earIn.rotation.set(0,sd*Math.PI/2,.5);
+    var earIn=mesh3(new THREE.SphereGeometry(.055,14,10),mat3(0xc98d64,.75),
+      sd*.385,-.03,-.03,personHead);
+    earIn.scale.set(.22,.75,.5);
     /* zatvorené viečko, riasy, záhyb viečka */
     var lid=mesh3(new THREE.SphereGeometry(.068,20,14),skin2,sd*.15,.075,.4,personHead);
     lid.scale.set(1.28,.55,.3);lid.position.z=.38;
-    var lash=mesh3(new THREE.TorusGeometry(.064,.007,6,20,Math.PI),mat3(0x2c1c10,.8),
-      sd*.15,.048,.432,personHead);
-    lash.rotation.z=Math.PI;lash.scale.set(1.28,.58,1);
-    var crease=mesh3(new THREE.TorusGeometry(.066,.005,6,20,Math.PI),mat3(0xb97f57,.75),
-      sd*.15,.122,.422,personHead);
-    crease.rotation.z=Math.PI;crease.scale.set(1.24,.56,1);
+    var lash=mesh3(new THREE.CapsuleGeometry(.006,.085,4,8),mat3(0x2c1c10,.85),
+      sd*.15,.045,.435,personHead);
+    lash.rotation.z=Math.PI/2-.12;lash.scale.set(1,1,.6);
     for(var li3=0;li3<6;li3++){
       var la2=(li3/5-.5)*1.5;
       limb3(new THREE.Vector3(sd*.15+Math.sin(la2)*.072,.042-Math.cos(la2)*.032,.44),
@@ -3541,8 +3979,8 @@ function buildBed3D(){
     var curve=new THREE.QuadraticBezierCurve3(
       new THREE.Vector3(-sd*.125,-.015,0),new THREE.Vector3(0,.04,.015),
       new THREE.Vector3(sd*.13,-.025,-.03));
-    var b=mesh3(new THREE.TubeGeometry(curve,14,.0135,8),hairMat,sd*.155,.235,.435,personHead);
-    b.scale.set(1,.55,.6);return b;
+    var b=mesh3(new THREE.TubeGeometry(curve,14,.011,8),hairMat,sd*.155,.228,.425,personHead);
+    b.scale.set(1,.38,.45);return b;
   }
   browL=brow(-1);browR=brow(1);
   /* nos: koreň, chrbát, hrot, krídla, nozdry */
@@ -3565,131 +4003,113 @@ function buildBed3D(){
   lipUp.scale.set(1.02,.32,.4);
   var lipLo=mesh3(new THREE.SphereGeometry(.1,20,14),lipMat,0,-.045,.02,mouthMesh);
   lipLo.scale.set(.94,.4,.44);
-  var mouthLine=mesh3(new THREE.TorusGeometry(.115,.008,6,22,Math.PI),mat3(0x8a4636,.7),
+  var mouthLine=mesh3(new THREE.CapsuleGeometry(.007,.13,4,8),mat3(0x8a4636,.75),
     0,-.008,.055,mouthMesh);
-  mouthLine.rotation.z=Math.PI;mouthLine.scale.set(1.15,.42,1);
+  mouthLine.rotation.z=Math.PI/2;mouthLine.scale.set(1,1,.55);
   mesh3(new THREE.BoxGeometry(.018,.07,.012),skin2,0,-.245,.455,personHead);
   /* vlasy: čiapka so štruktúrou prameňov + ofina + bokombrady */
   var hair=mesh3(new THREE.SphereGeometry(.468,40,26,0,Math.PI*2,0,Math.PI*.56),
     hairMat,-.015,.075,-.055,personHead);
   hair.scale.set(.84,1.03,.97);hair.rotation.x=-.34;hair.position.y=.15;hair.position.z=-.09;hair.castShadow=true;
-  for(var hs=0;hs<18;hs++){
-    var ha=(hs/17-.5)*1.9;
-    var hCurve=new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(Math.sin(ha)*.34,.47-Math.abs(ha)*.05,.24-Math.abs(ha)*.1),
-      new THREE.Vector3(Math.sin(ha)*.42,.4,.3-Math.abs(ha)*.12),
-      new THREE.Vector3(Math.sin(ha)*.44,.3-Math.abs(ha)*.06,.3-Math.abs(ha)*.14));
-    mesh3(new THREE.TubeGeometry(hCurve,8,.0068,5),hairMat,0,0,0,personHead);
-  }
   [-1,1].forEach(function(sd){
-    var sb=mesh3(new THREE.CapsuleGeometry(.038,.15,6,10),hairMat,sd*.36,.1,.16,personHead);
-    sb.scale.set(.55,1,.8);
+    var sb=mesh3(new THREE.CapsuleGeometry(.03,.12,6,10),hairMat,sd*.355,.08,.14,personHead);
+    sb.scale.set(.4,1,.65);
   });
   /* krk, trapéz, rameno a golier pyžamy */
   var neck=mesh3(new THREE.CapsuleGeometry(.17,.3,8,18),skin,-.34,-.52,-.12,personHead);
   neck.rotation.z=1.05;neck.castShadow=true;
   var trap=mesh3(new THREE.SphereGeometry(.42,24,18),skin,-.72,-.68,-.28,personHead);
   trap.scale.set(1.35,.62,1.15);
-  var collar=mesh3(new THREE.TorusGeometry(.3,.075,10,26),fabricMaterial(0x4d7dd1),
-    -.52,-.6,-.16,personHead);
-  collar.rotation.set(.4,0,1.05);
-  var shoulder=mesh3(new THREE.SphereGeometry(.36,28,20),fabricMaterial(0x46689e),
+  var collar=mesh3(new THREE.SphereGeometry(.34,22,16),fabricMaterial(0x3d5a86),
+    -.55,-.62,-.16,personHead);
+  collar.scale.set(1.25,.42,1.1);collar.rotation.z=1.0;
+  var shoulder=mesh3(new THREE.SphereGeometry(.36,28,20),fabricMaterial(0x3d5a86),
     2.6,1.74,-.02,bed);
   shoulder.scale.set(1.18,.8,1.28);shoulder.castShadow=true;
-  var chestTop=mesh3(new THREE.SphereGeometry(1,28,20),fabricMaterial(0x46689e),
+  var chestTop=mesh3(new THREE.SphereGeometry(1,28,20),fabricMaterial(0x3d5a86),
     3.05,1.52,-.78,bed);
   chestTop.scale.set(.95,.48,1.18);chestTop.castShadow=true;
   /* ===== ruka: horná časť v rukáve, predlaktie, zápästie, dlaň, prsty ===== */
   armGroup=new THREE.Group();armGroup.position.set(0,0,0);bed.add(armGroup);
-  var sleeveMat=fabricMaterial(0x46689e);
-  var sleeve=limb3(new THREE.Vector3(2.52,1.76,.02),
-    new THREE.Vector3(3.16,1.83,.64),.315,sleeveMat,armGroup);
+  var sleeveMat=fabricMaterial(0x3d5a86);
+  var sleeve=limb3(new THREE.Vector3(2.45,1.78,.08),
+    new THREE.Vector3(3.58,1.83,.64),.26,sleeveMat,armGroup);
   sleeve.castShadow=true;
-  var cuff=mesh3(new THREE.TorusGeometry(.325,.045,10,28),fabricMaterial(0x3d68b5),
-    3.14,1.83,.64,armGroup);
-  cuff.rotation.y=Math.PI/2;cuff.scale.set(1,1,.9);
-  for(var sf2=0;sf2<3;sf2++){
-    var fold=mesh3(new THREE.TorusGeometry(.345,.02,8,26),fabricMaterial(0x426fb8),
-      2.45+sf2*.24,1.85,.64,armGroup);
-    fold.rotation.y=Math.PI/2;fold.scale.set(1,1,.9);
-  }
+  /* manžeta ako krátky pás na osi rukáva, nie prstenec */
+  var cuff=limb3(new THREE.Vector3(3.4,1.826,.56),
+    new THREE.Vector3(3.62,1.834,.67),.265,fabricMaterial(0x354f78),armGroup);
+  cuff.castShadow=true;
   /* predlaktie ako lathe profil: lakeť -> svalový brušok -> úzke zápästie */
-  var armProfile=[[0.001,0],[.19,.02],[.225,.18],[.235,.5],[.22,.95],[.195,1.4],
-    [.165,1.85],[.135,2.2],[.115,2.48],[.105,2.66],[.001,2.72]].map(function(q){
+  /* predlaktie 1,12 jednotky = 28 cm, max. priemer 9 cm, zápästie 5,5 cm */
+  var armProfile=[[0.001,0],[.15,.015],[.175,.12],[.18,.32],[.165,.58],[.14,.82],
+    [.12,1.0],[.11,1.09],[.001,1.12]].map(function(q){
       return new THREE.Vector2(q[0],q[1])});
-  var arm=mesh3(new THREE.LatheGeometry(armProfile,36),skin,3.02,1.83,.64,armGroup);
+  var arm=mesh3(new THREE.LatheGeometry(armProfile,36),skin,3.55,1.83,.64,armGroup);
   arm.rotation.z=-Math.PI/2+.02;arm.scale.set(1,1,.87);
   arm.castShadow=arm.receiveShadow=true;
-  /* zápästné záhyby */
-  [.0,.09].forEach(function(off){
-    var wr=mesh3(new THREE.TorusGeometry(.112-off*.12,.009,6,24),mat3(0xc98d64,.7),
-      5.52+off,1.845,.64,armGroup);
-    wr.rotation.y=Math.PI/2;wr.scale.set(1,1,.87);
-  });
   /* chĺpky na predlaktí – tisíce drobných línií ako na makro fotografii */
   (function(){
-    var N=750,pos=new Float32Array(N*6);
+    var N=380,pos=new Float32Array(N*6);
     function radiusAt(x){
-      var t=(x-3.02)/2.72;
-      return .235-.12*Math.pow(Math.max(0,t),1.35);
+      var t=(x-3.55)/1.12;
+      return .18-.07*Math.pow(Math.max(0,t),1.3);
     }
     for(var hi=0;hi<N;hi++){
-      var hx=3.2+((hi*173)%1000)/1000*2.35;
+      var hx=3.68+((hi*173)%1000)/1000*.88;
       var ang=-.55+((hi*271)%1000)/1000*1.75;      /* od vrchu k prednej strane */
       var r=radiusAt(hx);
       var y0=1.83+Math.cos(ang)*r,z0=.64+Math.sin(ang)*r*.87;
-      var hl=.045+((hi*37)%10)*.005;
+      var hl=.03+((hi*37)%10)*.0035;
       pos.set([hx,y0,z0,
         hx-hl*.75,y0+Math.cos(ang)*hl*.8+.012,z0+Math.sin(ang)*hl*.8],hi*6);
     }
     var hg=new THREE.BufferGeometry();
     hg.setAttribute('position',new THREE.BufferAttribute(pos,3));
     var hairs=new THREE.LineSegments(hg,new THREE.LineBasicMaterial({
-      color:0x4a3220,transparent:true,opacity:.5}));
+      color:0x6b4a30,transparent:true,opacity:.32}));
     hairs.renderOrder=2;armGroup.add(hairs);
   })();
   /* dlaň: thenar, hypothenar, hánky, článkované prsty s nechtami */
-  var handRest=new THREE.Group();handRest.position.set(5.72,1.82,.64);
+  var handRest=new THREE.Group();handRest.position.set(4.72,1.82,.64);
   handRest.rotation.z=-.06;armGroup.add(handRest);
-  var palm=mesh3(new THREE.SphereGeometry(.21,26,20),skin,.1,0,0,handRest);
-  palm.scale.set(1.55,.52,.92);palm.castShadow=true;
-  var thenar=mesh3(new THREE.SphereGeometry(.11,18,14),skin,.02,-.015,.13,handRest);
-  thenar.scale.set(1.5,.62,.85);
-  var hypo=mesh3(new THREE.SphereGeometry(.09,16,12),skin,.04,-.02,-.14,handRest);
-  hypo.scale.set(1.6,.55,.8);
-  var fingerLens=[.34,.39,.36,.28],fingerZ=[.135,.045,-.045,-.13];
+  var palm=mesh3(new THREE.SphereGeometry(.21,26,20),skin,.08,0,0,handRest);
+  palm.scale.set(1.0,.26,.86);palm.castShadow=true;
+  var thenar=mesh3(new THREE.SphereGeometry(.1,18,14),skin,0,-.01,.11,handRest);
+  thenar.scale.set(1.25,.5,.75);
+  var hypo=mesh3(new THREE.SphereGeometry(.085,16,12),skin,.02,-.015,-.12,handRest);
+  hypo.scale.set(1.35,.45,.7);
+  var fingerLens=[.3,.34,.32,.25],fingerZ=[.12,.04,-.04,-.115];
   for(var fi=0;fi<4;fi++){
-    buildFinger(handRest,.36,.015,fingerZ[fi],fingerLens[fi],.04-fi*.002,
+    buildFinger(handRest,.24,.012,fingerZ[fi],fingerLens[fi],.036-fi*.002,
       skin,nailMat,-.1,(fi-1.5)*.055,.42);
   }
-  buildFinger(handRest,.16,-.01,.2,.3,.047,skin,nailMat,-.22,-.72,.3);
+  buildFinger(handRest,.1,-.01,.17,.26,.042,skin,nailMat,-.22,-.72,.3);
   /* pupenec, histamínový halo, jamka kože pred vpichom, vpich */
   welt=mesh3(new THREE.SphereGeometry(.055,20,16),
     new THREE.MeshPhysicalMaterial({color:0xf08a7a,roughness:.38,clearcoat:.3,
       transparent:true,opacity:.96,sheen:.6,sheenColor:new THREE.Color(0xffc0ae)}),
-    4.1,2.045,.64,scene3);
+    4.1,2.005,.64,scene3);
   welt.scale.set(0,0,0);
   halo=mesh3(new THREE.CircleGeometry(.16,32),
     new THREE.MeshBasicMaterial({color:0xe23b4e,transparent:true,opacity:0,depthWrite:false}),
-    4.1,2.052,.64,scene3);
+    4.1,2.012,.64,scene3);
   halo.rotation.x=-Math.PI/2;halo.renderOrder=3;
   skinDimple=mesh3(new THREE.CircleGeometry(.045,24),
     new THREE.MeshBasicMaterial({color:0x9a5a3c,transparent:true,opacity:0,depthWrite:false}),
-    4.1,2.054,.64,scene3);
+    4.1,2.014,.64,scene3);
   skinDimple.rotation.x=-Math.PI/2;skinDimple.renderOrder=4;
   punctum=mesh3(new THREE.CircleGeometry(.011,16),
     new THREE.MeshBasicMaterial({color:0x8f0f27,transparent:true,opacity:0,depthWrite:false}),
-    4.1,2.056,.64,scene3);
+    4.1,2.016,.64,scene3);
   punctum.rotation.x=-Math.PI/2;punctum.renderOrder=5;
   /* jemný cieľový oblúk na predlaktí (nie herný kruh cez celú ruku) */
-  armRing=mesh3(new THREE.TorusGeometry(.24,.007,8,44),
-    new THREE.MeshBasicMaterial({color:0xff8a96,transparent:true,opacity:.3}),
-    4.15,2.07,.64,scene3);
-  armRing.rotation.x=Math.PI/2;armRing.scale.set(2.1,1,1);
+  /* jemný svetelný bod na koži namiesto prstenca */
+  armRing=glowSprite(0xff8a96,.55,.13);
+  armRing.position.set(4.1,2.06,.64);scene3.add(armRing);
   /* teplé makro svetlo na miesto cicania */
   biteLight=new THREE.SpotLight(0xffd9ae,0,3.2,.62,.65,1.4);
   biteLight.position.set(3.4,3.1,1.7);scene3.add(biteLight);
-  biteLight.target.position.set(4.1,2.04,.64);scene3.add(biteLight.target);
+  biteLight.target.position.set(4.1,2.0,.64);scene3.add(biteLight.target);
   /* --- cievy pod kožou: povrchové žily, tepienky, kapilárne slučky ---
      Komár necicia z veľkej žily: stylety hľadajú drobnú kapiláru v dermis. */
   veinGroup=new THREE.Group();scene3.add(veinGroup);veinMats=[];bloodCells=[];
@@ -3701,30 +4121,30 @@ function buildBed3D(){
     tube.renderOrder=2;veinGroup.add(tube);veinMats.push(vm);
     return curve;
   }
-  function armTopY(z){var dz=(z-.64)/.19;return 1.83+Math.sqrt(Math.max(.02,1-dz*dz))*.205+.004}
+  function armTopY(z){var dz=(z-.64)/.155;return 1.83+Math.sqrt(Math.max(.02,1-dz*dz))*.165+.003}
   veinCurveMain=veinTube([
-    new THREE.Vector3(3.25,armTopY(.56),.56),new THREE.Vector3(3.8,armTopY(.7),.7),
-    new THREE.Vector3(4.3,armTopY(.58),.58),new THREE.Vector3(4.8,armTopY(.72),.72),
-    new THREE.Vector3(5.3,armTopY(.62),.62),new THREE.Vector3(5.62,armTopY(.68),.68)],.0105,0x5b5fc4,.32);
+    new THREE.Vector3(3.68,armTopY(.56),.56),new THREE.Vector3(3.95,armTopY(.7),.7),
+    new THREE.Vector3(4.15,armTopY(.58),.58),new THREE.Vector3(4.35,armTopY(.7),.7),
+    new THREE.Vector3(4.55,armTopY(.62),.62)],.0085,0x5b5fc4,.3);
   veinTube([
-    new THREE.Vector3(3.35,armTopY(.76),.76),new THREE.Vector3(4.0,armTopY(.8),.8),
-    new THREE.Vector3(4.7,armTopY(.76),.76),new THREE.Vector3(5.45,armTopY(.78),.78)],.0075,0x7456b8,.28);
+    new THREE.Vector3(3.72,armTopY(.74),.74),new THREE.Vector3(4.05,armTopY(.77),.77),
+    new THREE.Vector3(4.4,armTopY(.74),.74)],.006,0x7456b8,.26);
   veinTube([
-    new THREE.Vector3(3.4,armTopY(.48),.48),new THREE.Vector3(4.2,armTopY(.46),.46),
-    new THREE.Vector3(5.0,armTopY(.5),.5),new THREE.Vector3(5.55,armTopY(.52),.52)],.0065,0xb03a5b,.3);
-  [[3.8,.7,4.15,.48],[4.3,.58,4.65,.78],[4.8,.72,5.15,.5],[4.0,.8,4.4,.64]
+    new THREE.Vector3(3.72,armTopY(.5),.5),new THREE.Vector3(4.1,armTopY(.48),.48),
+    new THREE.Vector3(4.5,armTopY(.52),.52)],.0055,0xb03a5b,.28);
+  [[3.95,.7,4.12,.5],[4.15,.58,4.32,.74],[4.35,.7,4.5,.52]
   ].forEach(function(b){
     veinTube([new THREE.Vector3(b[0],armTopY(b[1]),b[1]),
       new THREE.Vector3((b[0]+b[2])/2,armTopY((b[1]+b[3])/2),(b[1]+b[3])/2),
       new THREE.Vector3(b[2],armTopY(b[3]),b[3])],.0075,0x6a5fc0,.34);
   });
-  for(var ci=0;ci<12;ci++){
-    var cx2=3.35+ci*.19,cz2=.53+((ci*37)%24)/100;
-    var loop=mesh3(new THREE.TorusGeometry(.027,.0042,7,20),
+  for(var ci=0;ci<10;ci++){
+    var cx2=3.72+ci*.09,cz2=.54+((ci*37)%20)/100;
+    var loop=mesh3(new THREE.SphereGeometry(.02,10,8),
       new THREE.MeshStandardMaterial({color:0xd81f3c,roughness:.4,transparent:true,
-        opacity:.4,emissive:0x8f0f27,emissiveIntensity:.45,depthWrite:false}),
-      cx2,armTopY(cz2)+.003,cz2,veinGroup);
-    loop.rotation.x=Math.PI/2;loop.rotation.z=ci*.7;loop.renderOrder=2;
+        opacity:0,emissive:0x8f0f27,emissiveIntensity:.45,depthWrite:false}),
+      cx2,armTopY(cz2)+.002,cz2,veinGroup);
+    loop.scale.set(1.5,.28,1);loop.renderOrder=2;
     veinMats.push(loop.material);
   }
   var cellGeo=new THREE.SphereGeometry(.0135,10,8);
@@ -3736,20 +4156,20 @@ function buildBed3D(){
     veinGroup.add(cell);bloodCells.push(cell);
   }
   biteGlow=glowSprite(0xff3049,.34,0);
-  biteGlow.position.set(4.1,2.12,.66);scene3.add(biteGlow);
+  biteGlow.position.set(4.1,2.07,.66);scene3.add(biteGlow);
 
   /* pleskajúca ruka v reálnej veľkosti + varovný tieň */
   slapShadow=mesh3(new THREE.CircleGeometry(.44,32),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false}),
-    4.1,2.06,.66,scene3);
+    4.1,2.02,.66,scene3);
   slapShadow.rotation.x=-Math.PI/2;slapShadow.renderOrder=4;
   warnRing=mesh3(new THREE.TorusGeometry(.46,.016,10,44),
     new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:0}),
-    4.1,2.075,.66,scene3);
+    4.1,2.035,.66,scene3);
   warnRing.rotation.x=Math.PI/2;warnRing.renderOrder=5;
   impactRing=mesh3(new THREE.TorusGeometry(.3,.02,10,44),
     new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}),
-    4.1,2.09,.66,scene3);
+    4.1,2.05,.66,scene3);
   impactRing.rotation.x=Math.PI/2;impactRing.renderOrder=6;
   slapHand=new THREE.Group();slapHand.visible=false;scene3.add(slapHand);
   var sp=mesh3(new THREE.SphereGeometry(.23,28,20),skin,0,0,0,slapHand);
@@ -3778,196 +4198,250 @@ function buildBed3D(){
 
 function buildPlantBowl3D(){
   var wood=mat3(0x5a4632,.8);
-  /* rastlina s kvetmi (nektár) */
-  var plant=new THREE.Group();plant.position.set(-5.95,0,-1.5);scene3.add(plant);
-  var pot=mesh3(new THREE.CylinderGeometry(.78,.56,1.05,22),mat3(0xb3543a,.9),0,.53,0,plant);
+  /* rastlina v rohu pri okne – dekorácia, žiadny nektár v prvej miestnosti */
+  var plant=new THREE.Group();plant.position.set(-10.2,0,-4.2);scene3.add(plant);
+  var pot=mesh3(new THREE.CylinderGeometry(.62,.45,.9,22),mat3(0xb3543a,.9),0,.45,0,plant);
   pot.castShadow=pot.receiveShadow=true;
-  mesh3(new THREE.CylinderGeometry(.86,.86,.2,22),mat3(0x93422c,.9),0,1.08,0,plant);
-  mesh3(new THREE.CylinderGeometry(.74,.74,.08,22),mat3(0x3a2a1c,1),0,1.16,0,plant);
-  var leafMat=mat3(0x35a35c,.9),leafMat2=mat3(0x2f8a4e,.9);
-  for(var li=0;li<9;li++){
-    var la=li/9*Math.PI*2;
+  mesh3(new THREE.CylinderGeometry(.68,.68,.16,22),mat3(0x93422c,.9),0,.94,0,plant);
+  mesh3(new THREE.CylinderGeometry(.58,.58,.07,22),mat3(0x3a2a1c,1),0,1.0,0,plant);
+  var leafMat=mat3(0x2c7a4a,.9),leafMat2=mat3(0x256b3f,.9);
+  for(var li=0;li<11;li++){
+    var la=li/11*Math.PI*2;
     var leaf=mesh3(new THREE.SphereGeometry(.55,16,12),li%2?leafMat:leafMat2,
-      Math.cos(la)*.62,1.55+((li*37)%40)/80,Math.sin(la)*.62,plant);
-    leaf.scale.set(.72,.16,.34);leaf.rotation.y=-la;leaf.rotation.z=.45;
+      Math.cos(la)*.55,1.5+((li*37)%50)/70,Math.sin(la)*.55,plant);
+    leaf.scale.set(.8,.14,.3);leaf.rotation.y=-la;leaf.rotation.z=.5;
     leaf.castShadow=true;
   }
-  flowerGroups=[];
-  flowers.forEach(function(f,i){
-    var fx=wX(f.x),fy=wY(f.y),fz=-.55;
-    var stemCurve=new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(-5.95,1.15,-1.5),
-      new THREE.Vector3((-5.95+fx)/2+.2,(1.15+fy)/2,-1.05),
-      new THREE.Vector3(fx,fy-.12,fz));
-    var stem=mesh3(new THREE.TubeGeometry(stemCurve,14,.045,7),leafMat2,0,0,0,scene3);
-    var fg=new THREE.Group();fg.position.set(fx,fy,fz);scene3.add(fg);
-    var petalMat=mat3(new THREE.Color(f.c).getHex(),.75);
-    for(var pi=0;pi<6;pi++){
-      var pa=pi/6*Math.PI*2;
-      var petal=mesh3(new THREE.SphereGeometry(.17,14,10),petalMat,
-        Math.cos(pa)*.21,Math.sin(pa)*.21,0,fg);
-      petal.scale.set(1.25,.8,.42);petal.rotation.z=pa;petal.castShadow=true;
-    }
-    mesh3(new THREE.SphereGeometry(.14,16,12),
-      mat3(0xffd23f,.6,{emissive:0xcc8f00,emissiveIntensity:.55}),0,0,.06,fg);
-    var glow=glowSprite(0xffd23f,.55,.4);glow.position.z=.12;fg.add(glow);
-    fg.scale.set(.46,.46,.46);fg.userData.glow=glow;
-    flowerGroups.push(fg);
-  });
-
-  /* stolík s miskou vody */
-  var table=new THREE.Group();table.position.set(-5.69,0,.5);scene3.add(table);
-  var top=mesh3(new THREE.CylinderGeometry(1.25,1.25,.12,30),wood,0,1.02,0,table);
-  top.castShadow=top.receiveShadow=true;
-  [[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85]].forEach(function(l){
-    mesh3(new THREE.CylinderGeometry(.07,.07,1.0,10),wood,l[0],.5,l[1],table);
-  });
-  var bowlPts=[];
-  [[.12,0],[.62,.03],[.95,.16],[1.08,.38],[1.12,.55]].forEach(function(p){
-    bowlPts.push(new THREE.Vector2(p[0],p[1]));
-  });
-  var bowl=mesh3(new THREE.LatheGeometry(bowlPts,36),
-    mat3(0x7fb7c9,.45,{side:THREE.DoubleSide}),0,1.06,0,table);bowl.scale.set(.46,.55,.46);
-  bowl.castShadow=true;
-  bowlWater=mesh3(new THREE.CircleGeometry(.46,36),
-    mat3(0x3d8fb5,.18,{transparent:true,opacity:.88,emissive:0x0d3a52,emissiveIntensity:.7}),
-    0,1.34,0,table);
-  bowlWater.rotation.x=-Math.PI/2;
-  bowlGlow=glowSprite(0x57c8e8,1.1,.0);bowlGlow.position.set(0,1.5,0);table.add(bowlGlow);
-  /* vlnky a vajíčka (pool) */
-  ripplePool=[];eggPool=[];
-  for(var ri=0;ri<8;ri++){
-    var rip=mesh3(new THREE.TorusGeometry(.14,.008,8,36),
-      new THREE.MeshBasicMaterial({color:0xd8f4ff,transparent:true,opacity:0}),
-      -5.69,1.36,.5,scene3);
-    rip.rotation.x=Math.PI/2;rip.visible=false;
-    rip.userData={t:9};ripplePool.push(rip);
-  }
-  for(var ei=0;ei<14;ei++){
-    var egg=mesh3(new THREE.CapsuleGeometry(.012,.03,5,10),mat3(0xfff3d6,.6),
-      -5.69,1.4,.5,scene3);
-    egg.visible=false;egg.userData={t:9,vy:0};eggPool.push(egg);
-  }
-  /* nočný stolík s budíkom */
+  flowerGroups=[];ripplePool=[];eggPool=[];bowlWater=null;bowlGlow=null;
+  /* nočný stolík s teplou lampou – svetlo, ktoré Siu priviedlo */
   var ns=new THREE.Group();ns.position.set(-.15,0,-3.1);scene3.add(ns);
-  var nsBody=mesh3(new THREE.BoxGeometry(1.6,2.2,1.2),wood,0,1.1,0,ns);
+  var nsBody=mesh3(new THREE.BoxGeometry(1.7,2.1,1.5),wood,0,1.05,0,ns);
   nsBody.castShadow=nsBody.receiveShadow=true;
-  mesh3(new THREE.BoxGeometry(1.2,.55,.05),mat3(0x6e563e,.85),0,1.65,.62,ns);
-  mesh3(new THREE.SphereGeometry(.06,10,8),mat3(0xd8b25e,.4),0,1.65,.68,ns);
-  var alarm=mesh3(new THREE.CylinderGeometry(.3,.3,.14,24),mat3(0xe23b4e,.6),-.3,2.52,0,ns);
+  mesh3(new THREE.BoxGeometry(1.3,.55,.05),mat3(0x6e563e,.85),0,1.6,.77,ns);
+  mesh3(new THREE.SphereGeometry(.06,10,8),mat3(0xd8b25e,.4),0,1.6,.83,ns);
+  mesh3(new THREE.CylinderGeometry(.07,.1,.85,12),mat3(0x39424f,.5),.05,2.52,0,ns);
+  var shade=mesh3(new THREE.CylinderGeometry(.34,.46,.55,22,1,true),
+    mat3(0xffd9ae,.85,{emissive:0xffb36b,emissiveIntensity:.85,side:THREE.DoubleSide}),
+    .05,3.15,0,ns);
+  shade.castShadow=true;
+  var alarm=mesh3(new THREE.CylinderGeometry(.27,.27,.13,24),mat3(0xe23b4e,.6),-.55,2.38,.25,ns);
   alarm.rotation.x=Math.PI/2;
-  mesh3(new THREE.CircleGeometry(.24,24),mat3(0xffffff,.6),-.3,2.52,.08,ns);
-  var ah1=mesh3(new THREE.BoxGeometry(.025,.15,.012),mat3(0x10242e,.6),-.27,2.56,.1,ns);ah1.rotation.z=-.8;
-  var ah2=mesh3(new THREE.BoxGeometry(.02,.2,.012),mat3(0x10242e,.6),-.34,2.57,.1,ns);ah2.rotation.z=.9;
-  var book=mesh3(new THREE.BoxGeometry(.62,.1,.45),mat3(0x4d7dd1,.85),.35,2.26,.05,ns);
+  mesh3(new THREE.CircleGeometry(.21,24),mat3(0xffffff,.6),-.55,2.38,.33,ns);
+  var ah1=mesh3(new THREE.BoxGeometry(.025,.14,.012),mat3(0x10242e,.6),-.52,2.42,.35,ns);ah1.rotation.z=-.8;
+  var ah2=mesh3(new THREE.BoxGeometry(.02,.18,.012),mat3(0x10242e,.6),-.59,2.43,.35,ns);ah2.rotation.z=.9;
+  var book=mesh3(new THREE.BoxGeometry(.62,.1,.45),mat3(0x4d7dd1,.85),.55,2.16,.3,ns);
   book.rotation.y=.4;
+  var glass=mesh3(new THREE.CylinderGeometry(.11,.09,.3,16),
+    mat3(0xbfe3f2,.2,{transparent:true,opacity:.55}),-.62,2.26,-.35,ns);
 }
-
-function buildZapper3D(){
-  var zx=wX(ZAPPER.x),zy=wY(ZAPPER.y);
-  var g=new THREE.Group();g.position.set(zx,zy,-.55);scene3.add(g);
-  mesh3(new THREE.CylinderGeometry(.02,.02,10.8-(zy+.6),8),mat3(0x0c1622,.7),
-    0,(10.8-zy+.6)/2+.3,0,g);g.scale.set(.72,.72,.72);
-  mesh3(new THREE.CylinderGeometry(.52,.58,.28,22),mat3(0x2a2f3a,.55),0,.68,0,g)
-    .castShadow=true;
-  mesh3(new THREE.CylinderGeometry(.58,.52,.24,22),mat3(0x2a2f3a,.55),0,-.68,0,g);
-  var core=mesh3(new THREE.CylinderGeometry(.34,.34,1.15,20),
-    mat3(0x8f6fe8,.35,{emissive:0x7a4fe8,emissiveIntensity:2.2}),0,0,0,g);
-  var barMat=mat3(0x39424f,.45);
-  for(var bi=0;bi<12;bi++){
-    var ba=bi/12*Math.PI*2;
-    mesh3(new THREE.CylinderGeometry(.028,.028,1.3,6),barMat,
-      Math.cos(ba)*.5,0,Math.sin(ba)*.5,g);
+function buildFurniture3D(){
+  var wood=mat3(0x5a4632,.82),wood2=mat3(0x6e563e,.85),dark=mat3(0x39424f,.6);
+  function box(w,h,d,m,x,y,z,ry){
+    var b=mesh3(new THREE.BoxGeometry(w,h,d),m,x,y,z,scene3);
+    if(ry)b.rotation.y=ry;b.castShadow=b.receiveShadow=true;return b;
   }
-  [.62,-.62,0].forEach(function(ry){
-    var ring=mesh3(new THREE.TorusGeometry(.5,.03,8,30),barMat,0,ry,0,g);
-    ring.rotation.x=Math.PI/2;
+  /* skriňa na zadnej stene vľavo */
+  box(6.4,8.4,1.9,wood,-8.2,4.2,-4.55);
+  box(.08,7.6,.08,dark,-8.2,4.1,-3.57);
+  [-9.0,-7.4].forEach(function(hx){
+    mesh3(new THREE.CylinderGeometry(.035,.035,.9,8),mat3(0xd8b25e,.4),hx,4.2,-3.5,scene3);
   });
-  var glow=glowSprite(0x9a6fff,2.2,.45);g.add(glow);
-  zapLight=new THREE.PointLight(0x9a6fff,20,8,1.9);
-  zapLight.position.set(zx,zy,.2);scene3.add(zapLight);
-  /* elektrické oblúky */
-  var arcGeo=new THREE.BufferGeometry();
-  arcGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(7*3),3));
-  zapArcs=new THREE.Line(arcGeo,new THREE.LineBasicMaterial({
-    color:0xffe45e,transparent:true,opacity:.95}));
-  zapArcs.frustumCulled=false;scene3.add(zapArcs);
+  /* písací stôl + stolička + notebook */
+  box(5.6,.18,2.4,wood2,-3.4,2.95,-4.25);
+  [[-5.9,-5.2],[-.9,-5.2],[-5.9,-3.3],[-.9,-3.3]].forEach(function(l){
+    box(.16,2.9,.16,wood,l[0],1.45,l[1]);
+  });
+  var lap=box(1.5,.08,1.0,dark,-3.6,3.08,-4.4,.15);
+  var screen=box(1.5,1.0,.06,mat3(0x10263f,.4,{emissive:0x1b3d63,emissiveIntensity:.5}),
+    -3.75,3.6,-4.85,.15);screen.rotation.x=-.18;
+  box(1.7,.16,1.6,mat3(0x46689e,.9),-3.3,1.75,-2.2,.3);
+  box(1.7,2.0,.16,mat3(0x46689e,.9),-3.75,2.8,-2.95,.3);
+  [[-4.0,-2.8],[-2.6,-2.8],[-4.0,-1.6],[-2.6,-1.6]].forEach(function(l){
+    mesh3(new THREE.CylinderGeometry(.06,.06,1.7,8),dark,l[0],.85,l[1],scene3);
+  });
+  /* knižnica pri zadnej stene */
+  box(3.6,7.2,.9,wood,1.9,3.6,-5.05);
+  var cols=[0xe23b4e,0x0e8a7b,0xf5a623,0x4d7dd1,0x9b59c9,0xe8762d,0x3fae5f,0xd8b25e];
+  for(var sh=0;sh<4;sh++){
+    box(3.3,.1,.7,wood2,1.9,1.5+sh*1.65,-4.62);
+    for(var bk=0;bk<8;bk++)
+      box(.26,1.05+((bk*37+sh*13)%30)/90,.5,mat3(cols[(bk+sh)%8],.85),
+        .55+bk*.38,2.1+sh*1.65,-4.62);
+  }
+  /* komoda + dvere vpravo */
+  box(3.4,3.2,1.6,wood,9.9,1.6,-4.6);
+  [.9,1.9,2.9].forEach(function(dy){box(3.0,.07,.06,dark,9.9,dy,-3.77)});
+  box(3.2,8.0,.18,wood2,7.2,4.0,-5.48);
+  box(2.7,7.4,.08,mat3(0x7a5f42,.85),7.2,3.85,-5.36);
+  mesh3(new THREE.SphereGeometry(.11,12,10),mat3(0xd8b25e,.35),8.35,4.1,-5.24,scene3);
+  /* kreslo vľavo vpredu + oblečenie cez operadlo */
+  var chair=new THREE.Group();chair.position.set(-8.6,0,2.6);chair.rotation.y=.65;scene3.add(chair);
+  var seat=mesh3(new THREE.BoxGeometry(2.6,.7,2.4),fabricMaterial(0x5a4668),0,1.15,0,chair);
+  seat.castShadow=seat.receiveShadow=true;
+  var backr=mesh3(new THREE.BoxGeometry(2.6,2.6,.55),fabricMaterial(0x5a4668),0,2.5,-1.05,chair);
+  backr.rotation.x=-.14;backr.castShadow=true;
+  [-1.25,1.25].forEach(function(ax){
+    var armr=mesh3(new THREE.BoxGeometry(.5,1.5,2.3),fabricMaterial(0x4c3a5c),ax,1.85,0,chair);
+    armr.castShadow=true;
+  });
+  var clothes=mesh3(new THREE.SphereGeometry(.8,18,14),fabricMaterial(0xb56a2e),.5,3.55,-1.0,chair);
+  clothes.scale.set(1.15,.32,.7);
+  /* stojaca lampa vpravo vpredu (vypnutá) + stropné svietidlo */
+  mesh3(new THREE.CylinderGeometry(.42,.5,.12,18),dark,10.6,.06,2.8,scene3);
+  mesh3(new THREE.CylinderGeometry(.05,.05,5.6,10),dark,10.6,2.9,2.8,scene3);
+  mesh3(new THREE.CylinderGeometry(.62,.8,1.0,20,1,true),
+    mat3(0xe8dcc4,.9,{side:THREE.DoubleSide}),10.6,6.0,2.8,scene3);
+  mesh3(new THREE.CylinderGeometry(.04,.04,1.0,8),dark,0,10.5,.6,scene3);
+  mesh3(new THREE.SphereGeometry(.85,22,16),mat3(0xe8eef2,.7),0,9.75,.6,scene3)
+    .scale.set(1,.62,1);
+  zapLight=null;zapArcs=null;spiderG=null;spiderThread=null;fanBlades=null;windStreaks=[];
 }
 
-function buildSpiderFan3D(){
-  /* pavučina v rohu */
-  var webMat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.34});
-  var webPts=[];
-  var cx=-9.55,cy=10.55,cz=-4.55;
-  for(var wi=0;wi<=5;wi++){
-    var wa=wi/5*Math.PI/2;
-    webPts.push(cx,cy,cz,cx+Math.cos(wa)*3.4,cy-Math.sin(wa)*3.4,cz);
-  }
-  for(var wr=.7;wr<=3.3;wr+=.65){
-    for(var wj=0;wj<5;wj++){
-      var a1=wj/5*Math.PI/2,a2=(wj+1)/5*Math.PI/2;
-      webPts.push(cx+Math.cos(a1)*wr,cy-Math.sin(a1)*wr,cz,
-                  cx+Math.cos(a2)*wr,cy-Math.sin(a2)*wr,cz);
+/* ===== svetlušky: filmový vstup a skrytý rodičovský odkaz =====
+   Po prvom cicani sa pri okne objavia tiché svetielka. Keď Sia pri
+   okne chvíľu pokojne počká, odohrá sa krátky príbehový moment.
+   Neberie ovládanie, nemení checkpoint ani cieľ; odchod ho zruší. */
+var fireflyPts=null,fireflyData=[],fireflyMode='idle',fireflyT=0,
+    secretCharge=0,secretHintShown=false;
+function fireflyTargets(){
+  var pts=[];
+  [[-8.75,6.55],[-6.55,6.95]].forEach(function(c,pi){
+    var flip=pi? -1:1;
+    for(var i=0;i<14;i++){ /* telo */
+      var t=i/13;
+      pts.push([c[0]+flip*(t-.5)*1.5,c[1]+Math.sin(t*Math.PI)*.22-t*.12,-4.95]);
     }
-  }
-  var webGeo=new THREE.BufferGeometry();
-  webGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(webPts),3));
-  var web=new THREE.LineSegments(webGeo,webMat);web.frustumCulled=false;scene3.add(web);
-  /* pavúk na vlákne */
-  spiderThread=mesh3(new THREE.CylinderGeometry(.012,.012,1,5),
-    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}),
-    -6.2,6.4,-2.5,scene3);
-  spiderG=new THREE.Group();spiderG.scale.set(.16,.16,.16);scene3.add(spiderG);
-  var spMat=mat3(0x2b1d33,.75);
-  var abdomen=mesh3(new THREE.SphereGeometry(.3,20,16),spMat,0,-.12,-.18,spiderG);
-  abdomen.scale.set(1,1.15,1.3);abdomen.castShadow=true;
-  mesh3(new THREE.SphereGeometry(.2,18,14),spMat,0,.05,.18,spiderG);
-  [-.08,.08].forEach(function(ex){
-    mesh3(new THREE.SphereGeometry(.045,10,8),
-      mat3(0xff5d6e,.4,{emissive:0xff2233,emissiveIntensity:1.6}),ex,.12,.35,spiderG);
+    for(var h=0;h<5;h++) /* hlava */
+      pts.push([c[0]+flip*.82+Math.cos(h/5*6.28)*.09,c[1]+.16+Math.sin(h/5*6.28)*.09,-4.95]);
+    for(var st=0;st<6;st++) /* šesť styletov */
+      pts.push([c[0]+flip*(.95+st*.07),c[1]+.1-st*.055,-4.95]);
+    for(var w=0;w<12;w++){ /* krídla */
+      var a=w/11*Math.PI;
+      pts.push([c[0]+flip*Math.cos(a)*.75,c[1]+.28+Math.sin(a)*.62,-4.95]);
+      pts.push([c[0]-flip*Math.cos(a)*.55,c[1]+.24+Math.sin(a)*.45,-4.98]);
+    }
+    for(var lg=0;lg<6;lg++) /* nohy */
+      pts.push([c[0]+flip*(lg%3-1)*.34,c[1]-.34-Math.floor(lg/3)*.3,-4.95]);
   });
-  spiderG.userData.legs=[];
-  for(var li2=0;li2<4;li2++)for(var side=-1;side<=1;side+=2){
-    var hip=new THREE.Vector3(side*.16,.02,.14-li2*.13);
-    var knee=new THREE.Vector3(side*.52,.3,.3-li2*.24);
-    var foot=new THREE.Vector3(side*.78,-.34,.42-li2*.3);
-    var legG=new THREE.Group();spiderG.add(legG);
-    limb3(hip,knee,.04,spMat,legG);
-    limb3(knee,foot,.03,spMat,legG);
-    spiderG.userData.legs.push(legG);
+  while(pts.length<110)pts.push(pts[pts.length%40].slice());
+  return pts.slice(0,110);
+}
+function resetFireflies(){
+  fireflyMode='entry';fireflyT=0;secretCharge=0;secretHintShown=false;
+  if(!scene3||typeof THREE==='undefined')return;
+  if(fireflyPts){scene3.remove(fireflyPts);fireflyPts.geometry.dispose()}
+  var N=110,pos=new Float32Array(N*3);fireflyData=[];
+  var targets=fireflyTargets();
+  for(var i=0;i<N;i++){
+    var d={x:rand(-10.5,-5),y:rand(4.2,9),z:rand(-5.2,-3.4),
+      ph:rand(0,6.28),sp:rand(.5,1.3),tx:targets[i][0],ty:targets[i][1],tz:targets[i][2]};
+    fireflyData.push(d);pos.set([d.x,d.y,d.z],i*3);
   }
-  /* ventilátor */
-  var fanG=new THREE.Group();fanG.position.set(7.7,0,-2.1);scene3.add(fanG);
-  mesh3(new THREE.CylinderGeometry(.62,.72,.16,24),mat3(0x31465c,.6),0,.08,0,fanG);
-  mesh3(new THREE.CylinderGeometry(.09,.09,3.0,12),mat3(0x31465c,.6),0,1.6,0,fanG);
-  var fanHead=new THREE.Group();fanHead.position.set(-.15,3.35,0);
-  fanHead.rotation.y=-Math.PI/2+.25;fanG.add(fanHead);
-  mesh3(new THREE.TorusGeometry(.78,.07,10,36),mat3(0x9fc0cb,.5),0,0,.16,fanHead);
-  mesh3(new THREE.TorusGeometry(.55,.03,8,30),
-    new THREE.MeshBasicMaterial({color:0x9fc0cb,transparent:true,opacity:.5}),0,0,.18,fanHead);
-  mesh3(new THREE.TorusGeometry(.3,.03,8,24),
-    new THREE.MeshBasicMaterial({color:0x9fc0cb,transparent:true,opacity:.5}),0,0,.18,fanHead);
-  fanBlades=new THREE.Group();fanHead.add(fanBlades);
-  for(var fb=0;fb<3;fb++){
-    var blade=mesh3(new THREE.SphereGeometry(.5,16,12),
-      mat3(0xbedceb,.5,{transparent:true,opacity:.88}),0,.38,0,fanBlades);
-    blade.scale.set(.62,1,.14);blade.rotation.y=.6;
-    var holder=new THREE.Group();holder.rotation.z=fb/3*Math.PI*2;
-    fanBlades.add(holder);holder.add(blade);
-    blade.position.set(0,.4,0);
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  fireflyPts=new THREE.Points(g,new THREE.PointsMaterial({
+    color:0xffd98a,size:.085,transparent:true,opacity:.0,
+    blending:THREE.AdditiveBlending,depthWrite:false}));
+  fireflyPts.frustumCulled=false;scene3.add(fireflyPts);
+}
+function secretCaption(sk,en,ms){showCaption('<b>'+(L==='sk'?sk:en)+'</b>',ms||4200)}
+function startSecret(){
+  fireflyMode='gather';fireflyT=0;
+  tone(880,.5,'sine',.05);setTimeout(function(){tone(1174,.7,'sine',.045)},260);
+}
+function finishSecret(){
+  fireflyMode='farewell';fireflyT=0;
+  if(!save.parentsFireflies){
+    save.parentsFireflies=true;persistSave();
+    var row=$('trailRow');if(row)row.hidden=false;
   }
-  mesh3(new THREE.SphereGeometry(.17,16,12),mat3(0x31465c,.55),0,0,.14,fanHead);
-  /* prúdnice vzduchu pri prievane */
-  windStreaks=[];
-  for(var wsi=0;wsi<14;wsi++){
-    var ws=mesh3(new THREE.BoxGeometry(1.5,.035,.035),
-      new THREE.MeshBasicMaterial({color:0xbfe9ff,transparent:true,opacity:0}),
-      rand(-8,8),rand(1.6,5.2),rand(-1.6,1.2),scene3);
-    ws.userData={spd:rand(7,12)};
-    windStreaks.push(ws);
+  var card=$('memoryCard');
+  if(card){
+    card.innerHTML='<div class="memTitle">'+(L==='sk'?'Spomienka':'Memory')+'</div>'+
+      '<p>'+(L==='sk'
+        ?'Šesť svetielok zostane s tebou. Pri úniku po tebe zostane jemná svetelná stopa.'
+        :'Six little lights stay with you. Your escape now leaves a gentle trail of light.')+'</p>';
+    card.classList.add('on');
+    setTimeout(function(){card.classList.remove('on')},6500);
+  }
+  toast(L==='sk'?'Nová spomienka uložená':'New memory saved');
+}
+function cancelSecret(){
+  if(fireflyMode==='gather'||fireflyMode==='parents'){
+    fireflyMode='hint';fireflyT=0;secretCharge=0;
   }
 }
-
+function updateFireflies(dt){
+  if(!fireflyPts||mode!=='adult')return;
+  fireflyT+=dt;
+  var eligible=levelStage>=4&&P.blood>=requiredBlood;
+  var nearWindow=P.x<200&&P.y>130&&P.y<400;
+  var calm=Math.hypot(P.vx,P.vy)<150&&!P.sucking&&escapeState==='none';
+  if(fireflyMode==='entry'&&fireflyT>4.5)fireflyMode=eligible?'hint':'idle';
+  if(eligible&&fireflyMode==='idle')fireflyMode='hint';
+  if(fireflyMode==='hint'){
+    if(!secretHintShown&&eligible){
+      secretHintShown=true;
+      secretCaption('Pri okne sa mihajú tiché svetielka…',
+        'Quiet little lights are flickering by the window…',4600);
+    }
+    if(nearWindow&&calm){
+      secretCharge+=dt;
+      if(secretCharge>=2.5)startSecret();
+    }else secretCharge=Math.max(0,secretCharge-dt*1.6);
+  }
+  if((fireflyMode==='gather'||fireflyMode==='parents')&&(!nearWindow||escapeState!=='none'))
+    cancelSecret();
+  if(fireflyMode==='gather'&&fireflyT>2.4){
+    fireflyMode='parents';fireflyT=0;
+    secretCaption('„Si to ty, naša malá?“','“Is that you, our little one?”',4800);
+    [659,784,988,1318].forEach(function(f,i){
+      setTimeout(function(){tone(f,.8,'sine',.05)},i*300);
+    });
+    setTimeout(function(){tone(1568,.12,'sine',.06)},1500);
+    setTimeout(function(){tone(1568,.12,'sine',.06)},1850);
+  }
+  if(fireflyMode==='parents'&&fireflyT>5.2){
+    secretCaption('„Šesť styletov, jedno srdce. Leť, Sia.“',
+      '“Six stylets, one heart. Fly, Sia.”',4800);
+    fireflyMode='parents2';fireflyT=0;
+  }
+  if(fireflyMode==='parents2'&&fireflyT>4.6)finishSecret();
+  if(fireflyMode==='farewell'&&fireflyT>3)fireflyMode='idle';
+  var pos=fireflyPts.geometry.attributes.position;
+  var gatherK=(fireflyMode==='gather')?clamp(fireflyT/2.4,0,1):
+    (fireflyMode==='parents'||fireflyMode==='parents2')?1:0;
+  gatherK=gatherK*gatherK*(3-2*gatherK);
+  var baseO=fireflyMode==='entry'?.75:fireflyMode==='hint'?.55:
+    (fireflyMode==='idle'?.22:.95);
+  if(fireflyMode==='farewell')baseO=Math.max(.18,.95-fireflyT*.3);
+  fireflyPts.material.opacity=baseO*(reducedMotion?.8:1);
+  for(var i=0;i<fireflyData.length;i++){
+    var d=fireflyData[i];
+    var drift=reducedMotion?.25:1;
+    var hx=d.x+Math.sin(t3*d.sp+d.ph)*.45*drift;
+    var hy=d.y+Math.cos(t3*d.sp*.8+d.ph)*.3*drift;
+    if(fireflyMode==='entry'){
+      hx+=Math.sin(t3*.7+d.ph)*1.1;hy+=Math.sin(t3*.5+d.ph*2)*.5;
+    }
+    if(fireflyMode==='farewell'){
+      hx=d.tx+(d.x-d.tx)*clamp(fireflyT/2.6,0,1);
+      hy=d.ty+1.6*clamp(fireflyT/2.6,0,1)+Math.sin(t3*2+d.ph)*.2;
+    }
+    var px=hx+(d.tx-hx)*gatherK;
+    var py=hy+(d.ty+Math.sin(t3*2.2+d.ph)*.035-hy)*gatherK;
+    var pz=d.z+(d.tz-d.z)*gatherK;
+    pos.setXYZ(i,px,py,pz);
+  }
+  pos.needsUpdate=true;
+}
+function spawnTrail3D(){
+  if(!settings.trail||!save.parentsFireflies||!scene3)return;
+  var x=wX(P.x),y=wY(P.y),z=.64;
+  for(var i=0;i<10;i++)
+    spawnP3(x,y,z,rand(-.25,.25),rand(-.1,.3),rand(-.1,.1),
+      .55,0xffd98a,.09,.0);
+}
 
 function buildMosquito3D(){
   /* mierka: telo ~10 mm, sosák ~2,4 mm (1 jednotka = 0,25 m) */
@@ -4355,16 +4829,16 @@ function render3D(dt){
   var bf=P.blood/100;
   var suckE=easeIO(suckBlend),layE=easeIO(layBlend);
   var flying=1-Math.max(suckE,layE);
-  if(mode==='over')deathT+=dt;
+  if(mode==='dead')deathT+=dt;
 
   /* --- poloha komára --- */
   var bob=reducedMotion?0:Math.sin(t3*7.3)*.02*flying;
   var tx=wX(P.x),ty=wY(P.y)+bob,tz=.55;
   /* miesto vpichu vždy na predlaktí (3,45–5,15 = reálne predlaktie) */
-  var biteX=bitePt?clamp(wX(bitePt.x),3.45,5.15):4.1;
+  var biteX=bitePt?clamp(wX(bitePt.x),3.75,4.5):4.1;
   if(bitePt&&(suckBlend>0)){
     tx=tx+(biteX-P.face*.032-tx)*suckE;
-    ty=ty+(2.072-ty)*suckE;      /* nohy na koži, hrot sosáka v dermis */
+    ty=ty+(2.032-ty)*suckE;      /* nohy na koži, hrot sosáka v dermis */
     tz=tz+(.64-tz)*suckE;
   }
   if(layBlend>0){
@@ -4372,7 +4846,7 @@ function render3D(dt){
     ty=ty+(1.42-ty)*layE;
     tz=tz+(.5-tz)*layE;
   }
-  if(mode==='over'){
+  if(mode==='dead'){
     var fall=Math.min(1,deathT*1.4);
     ty=ty+(1.45-ty)*fall*fall;
     tz=tz+(1.15-tz)*fall;
@@ -4382,32 +4856,32 @@ function render3D(dt){
   mosq.rotation.y=lerpAngle(mosq.rotation.y,yawTarget,dt?1-Math.exp(-dt*7):1);
   var pitch=clamp(-P.vy*.00115,-.55,.55)*flying
     -suckE*.58-layE*.3
-    +(mode==='over'?Math.min(2.4,deathT*3.2):0);
+    +(mode==='dead'?Math.min(2.4,deathT*3.2):0);
   if(bf>.5&&flying>.5)pitch+=Math.sin(t3*6.3)*.07*bf;
   mosqBody.rotation.z+=(pitch-mosqBody.rotation.z)*(dt?1-Math.exp(-dt*8):1);
   var roll=clamp(P.vx*.00038,-.5,.5)*flying
     +Math.sin(t3*5.1)*.05*flying
     +(bf>.5?Math.sin(t3*7.1)*.13*bf*flying:0)
-    +(mode==='over'?Math.min(3,deathT*4):0);
+    +(mode==='dead'?Math.min(3,deathT*4):0);
   mosqBody.rotation.x+=(roll-mosqBody.rotation.x)*(dt?1-Math.exp(-dt*6):1);
   var stretch=1+(dashT>0?dashT*.9:0);
   mosqBody.scale.set(stretch,1/Math.sqrt(stretch),1/Math.sqrt(stretch));
   mosqBody.position.y=Math.sin(t3*9)*.02*flying
     -(suckE*.02)+Math.sin(pumpPhase)*.012*suckE;
   var invBlink=P.invuln>0&&Math.floor(t3*12)%2===0;
-  mosq.visible=!invBlink||mode==='over';
+  mosq.visible=!invBlink||mode==='dead';
   if(mosqGlow){mosqGlow.position.set(tx,ty,tz);
-    mosqGlow.material.opacity=(mode==='over'?0:.22*flying+.07*suckE)}
+    mosqGlow.material.opacity=(mode==='dead'?0:.22*flying+.07*suckE)}
 
   /* --- krídla --- */
-  var wingSpeed=mode==='over'?0:(26+sp*.11)*(1-suckE*.94)*(1-layE*.55);
+  var wingSpeed=mode==='dead'?0:(26+sp*.11)*(1-suckE*.94)*(1-layE*.55);
   wingPhase+=dt*wingSpeed;
   var flap=Math.sin(wingPhase)*(.95*flying+.16*Math.max(suckE,layE));
   var fold=suckE*.85+layE*.4;
   wingL.rotation.x=.28+flap;wingR.rotation.x=-.28-flap;
   wingL.rotation.y=-fold*.55;wingR.rotation.y=fold*.55;
   wingL.rotation.z=fold*.22;wingR.rotation.z=fold*.22;
-  var blurO=(reducedMotion?.05:.2)*flying*clamp(sp/240+.5,0,1)*(mode==='over'?0:1);
+  var blurO=(reducedMotion?.05:.2)*flying*clamp(sp/240+.5,0,1)*(mode==='dead'?0:1);
   wingBlurL.userData.mat.opacity=blurO;
   wingBlurR.userData.mat.opacity=blurO;
   var wingBlurScale=1+clamp(sp/420,0,.45)+(dashT>0?.25:0);
@@ -4418,7 +4892,7 @@ function render3D(dt){
      nikdy pri cicaní (sosák a cieľ zostávajú ostré), len vysoká kvalita */
   var mb=0;
   if(!reducedMotion&&settings.quality==='high'&&suckE<.15&&layE<.15&&mode==='adult')
-    mb=clamp((sp-250)/260,0,1)*.9+(dashT>0?.7:0);
+    mb=(escapeState==='dash'?.85:(escapeState==='recover'?.35:0));
   mb=Math.min(mb,1.25);
   var mbKey=Math.round(mb*4);
   if(canvas3d._mbKey!==mbKey){
@@ -4444,7 +4918,7 @@ function render3D(dt){
       /* zadná noha občas zamáva – typické pre komára pri cicaní */
       lg.rotation.z+=Math.max(0,Math.sin(t3*2.6))*.55*suckE;
     }
-    if(mode==='over')lg.rotation.x=u.side*.9;
+    if(mode==='dead')lg.rotation.x=u.side*.9;
   });
   antennae.forEach(function(ag){
     ag.rotation.y=ag.userData.side*(.12+Math.sin(t3*3.4)*.08)*(1-suckE*.8);
@@ -4524,8 +4998,8 @@ function render3D(dt){
   }
   /* pupenec a červený kruh na koži */
   if(bitePt){
-    welt.position.set(biteX,2.045,.64);
-    halo.position.set(biteX,2.052,.64);
+    welt.position.set(biteX,2.005,.64);
+    halo.position.set(biteX,2.012,.64);
     skinDimple.position.x=biteX;punctum.position.x=biteX;
     biteLight.target.position.set(biteX,2.04,.64);
     biteLight.position.set(biteX-.7,3.0,1.6);
@@ -4544,8 +5018,9 @@ function render3D(dt){
   var heartbeat=Math.pow(Math.max(0,Math.sin(t3*4.4)),3)
     +.45*Math.pow(Math.max(0,Math.sin(t3*4.4-1.1)),5);
   veinMats.forEach(function(m,i){
-    m.opacity=(i<3?.13:.1)+heartbeat*.07+suckE*.42;
-    m.emissiveIntensity=.06+heartbeat*.18+suckE*.8;
+    /* žily/kapiláry len v makro cicacom zábere, nikdy počas letu */
+    m.opacity=suckE*(.34+heartbeat*.14);
+    m.emissiveIntensity=suckE*(.25+heartbeat*.3);
   });
   if(veinGroup)veinGroup.scale.y=1+heartbeat*.012+suckE*.01;
   if(veinCurveMain){
@@ -4555,7 +5030,7 @@ function render3D(dt){
       cell.position.set(pos.x,pos.y+.012,pos.z);
       var cs=.75+heartbeat*.4+suckE*.5;
       cell.scale.set(1.25*cs,.55*cs,cs);
-      cell.material.opacity=.25+heartbeat*.25+suckE*.65;
+      cell.material.opacity=suckE*(.45+heartbeat*.3);
     });
   }
   if(biteGlow){
@@ -4567,8 +5042,8 @@ function render3D(dt){
   /* CO₂ z dychu človeka – signál, podľa ktorého samička hľadá hostiteľa */
   co2T-=dt;
   if(mode==='adult'&&co2T<=0){
-    co2T=.22;
-    spawnP3(2.32,2.28,-.42,rand(.05,.16),rand(.08,.16),rand(.05,.14),
+    co2T=.34;
+    spawnP3(2.48,2.24,-.38,rand(.03,.09),rand(.05,.1),rand(.03,.08),
       rand(1.1,1.8),'#bfe3ff',-.03,
       Math.random()<.45?new THREE.Vector3(tx,ty,tz):null);
   }
@@ -4594,9 +5069,9 @@ function render3D(dt){
   blanket.position.y=Math.sin(t3*1.35)*.02;
   armGroup.position.y=Math.sin(t3*42)*.014*itchF*(P.sucking?1:.4);
   armGroup.rotation.z=Math.sin(t3*31)*.006*itchF;
-  personHead.rotation.x=-.1+Math.sin(t3*1.35)*.015+itchF*Math.sin(t3*15)*.02;
-  personHead.rotation.z=1.32+Math.sin(t3*1.35)*.012+itchF*Math.sin(t3*17)*.025;
-  personHead.rotation.y=.06+itchF*.14;
+  personHead.rotation.x=-.05+Math.sin(t3*1.35)*.015+itchF*Math.sin(t3*15)*.02;
+  personHead.rotation.z=1.05+Math.sin(t3*1.35)*.012+itchF*Math.sin(t3*17)*.025;
+  personHead.rotation.y=.85+itchF*.12;
   browL.rotation.z=.12+itchF*.5;browR.rotation.z=-.12-itchF*.5;
   browL.position.y=.235-itchF*.035;browR.position.y=.235-itchF*.035;
   var mouthS=1+itchF*.9;mouthMesh.scale.set(mouthS,mouthS,1);
@@ -4606,14 +5081,14 @@ function render3D(dt){
     zs.position.x=2.45+i*.22+cyc*.4;
     zs.material.opacity=(1-cyc)*.9*(1-itchF*.75);
   });
-  armRing.material.opacity=P.sucking?0:(.16+.1*Math.sin(t3*4.5));
-  var ringS=1+Math.sin(t3*4.5)*.05;
-  armRing.scale.set(2.1*ringS,ringS,1);
+  armRing.material.opacity=(P.sucking||levelStage>=4)?0:(.1+.05*Math.sin(t3*4.5));
+  var ringS=.55+Math.sin(t3*4.5)*.05;
+  armRing.scale.set(ringS,ringS,1);
 
   /* --- ruka: varovný tieň, plesknutie --- */
   var vignette=$('vignette');
   if(hand.state==='warn'||hand.state==='slap'){
-    var hx=clamp(wX(hand.x),3.3,5.3),hy=wY(hand.y);
+    var hx=clamp(wX(hand.x),3.7,4.6),hy=wY(hand.y);
     slapHand.visible=true;
     slapShadow.position.x=hx;slapShadow.position.z=.66;
     warnRing.position.x=hx;warnRing.position.z=.66;
@@ -4664,90 +5139,6 @@ function render3D(dt){
   }
   prevHandState=hand.state;
 
-  /* --- kvety, miska, vajíčka --- */
-  flowerGroups.forEach(function(fg,i){
-    var f=flowers[i],target=f.nectar?.46:.16;
-    var cur=fg.scale.x+(target-fg.scale.x)*(dt?1-Math.exp(-dt*5):1);
-    var pulse=f.nectar?1+Math.sin(t3*4+i*1.7)*.07:1;
-    fg.scale.set(cur*pulse,cur*pulse,cur);
-    fg.rotation.z=Math.sin(t3*1.8+i)*.09;
-    fg.userData.glow.material.opacity=f.nectar?.34+.2*Math.sin(t3*4+i):0;
-  });
-  bowlWater.material.emissiveIntensity=P.blood>=requiredBlood?1.5+Math.sin(t3*5)*.5:.7;
-  bowlGlow.material.opacity=P.blood>=requiredBlood?.34+.16*Math.sin(t3*5):0;
-  bowlWater.position.y=1.34+Math.sin(t3*2.4)*.004;
-  rippleT-=dt;eggT-=dt;
-  if(layBlend>.45&&rippleT<=0){
-    rippleT=.38;
-    for(var ri2=0;ri2<ripplePool.length;ri2++){
-      if(ripplePool[ri2].userData.t>1.1){
-        ripplePool[ri2].userData.t=0;ripplePool[ri2].visible=true;
-        ripplePool[ri2].position.x=-5.69+rand(-.16,.16);
-        ripplePool[ri2].position.z=.5+rand(-.14,.14);
-        break;
-      }
-    }
-  }
-  if(P.laying>0&&layBlend>.6&&eggT<=0){
-    eggT=.16;
-    for(var ei2=0;ei2<eggPool.length;ei2++){
-      if(eggPool[ei2].userData.t>1.2){
-        var eg=eggPool[ei2];
-        eg.userData.t=0;eg.userData.vy=0;eg.visible=true;
-        eg.position.set(tx-P.face*.03,ty-.035,tz);
-        eg.rotation.z=rand(-.6,.6);
-        break;
-      }
-    }
-  }
-  ripplePool.forEach(function(rip){
-    if(rip.userData.t>1.1){rip.visible=false;return}
-    rip.userData.t+=dt;
-    var rs=.4+rip.userData.t*1.7;
-    rip.scale.set(rs,rs,1);
-    rip.material.opacity=.75*(1-rip.userData.t/1.1);
-  });
-  eggPool.forEach(function(eg){
-    if(eg.userData.t>1.2){eg.visible=false;return}
-    eg.userData.t+=dt;
-    eg.userData.vy-=2.2*dt;
-    eg.position.y+=eg.userData.vy*dt;
-    if(eg.position.y<1.355){eg.position.y=1.355;eg.userData.vy=0}
-  });
-
-  /* --- lampa, pavúk, ventilátor, prach --- */
-  zapLight.intensity=17+Math.sin(t3*47)*3+(Math.random()<.06?-9:0);
-  arcT-=dt;
-  if(arcT<=0){
-    arcT=.07;
-    var ap=zapArcs.geometry.attributes.position;
-    var zx2=wX(ZAPPER.x),zy2=wY(ZAPPER.y);
-    var ax=zx2+rand(-.4,.4),ay=zy2+rand(-.5,.5);
-    for(var ai=0;ai<7;ai++){
-      ap.setXYZ(ai,ax,ay,-.2);
-      ax+=rand(-.3,.3);ay+=rand(-.3,.3);
-    }
-    ap.needsUpdate=true;
-    zapArcs.material.opacity=Math.random()<.72?.95:0;
-  }
-  spiderG.position.set(wX(spider.x),wY(spider.y),-2.5);
-  spiderG.rotation.z=Math.sin(t3*1.7)*.14;
-  spiderG.userData.legs.forEach(function(lg,i){
-    lg.rotation.x=Math.sin(t3*6.5+i*1.3)*.13;
-  });
-  var threadLen=Math.max(.1,10.8-spiderG.position.y);
-  spiderThread.scale.y=threadLen;
-  spiderThread.position.set(spiderG.position.x,
-    spiderG.position.y+threadLen/2,-2.5);
-  fanBlades.rotation.z+=dt*(7+fan.power*24);
-  windStreaks.forEach(function(ws){
-    ws.material.opacity=Math.max(0,Math.min(.55,fan.power*.55));
-    if(fan.power>.02){
-      ws.position.x-=ws.userData.spd*(.35+fan.power)*dt;
-      ws.position.y+=Math.sin(t3*9+ws.position.z*4)*dt*.7;
-      if(ws.position.x<-9){ws.position.x=8.6;ws.position.y=rand(1.6,5.2)}
-    }
-  });
   if(dustPts&&!reducedMotion){
     dustPts.rotation.y=Math.sin(t3*.05)*.02;
     dustPts.position.y=Math.sin(t3*.24)*.08;
@@ -4797,8 +5188,7 @@ function render3D(dt){
   /* tieň pod komárom */
   var surfY=0;
   if(tx>.8&&tx<9.2&&tz<1.1)surfY=1.42;                 /* perina */
-  if(tx>3.0&&tx<6.4&&tz>.35&&tz<.95)surfY=2.05;        /* predlaktie */
-  if(tx>-6.3&&tx<-5.1&&tz>-.1)surfY=1.36;              /* miska */
+  if(tx>3.5&&tx<5.2&&tz>.35&&tz<.95)surfY=2.01;        /* predlaktie */
   blobShadow.position.set(tx,surfY+.012,tz);
   var hgt=clamp(ty-surfY,0,5);
   blobShadow.material.opacity=clamp(.4-hgt*.09,0,.4);
@@ -4815,8 +5205,12 @@ function render3D(dt){
   var offY=.3-suckE*.2-layE*.13
     +(reducedMotion?0:Math.sin(t3*.24)*.02*suckE);
   var offZ=(1.52-suckE*1.02-layE*.72)*distMul+(dashT>0?.2:0);
+  var reveal=roomRevealT>0?clamp(roomRevealT/3.6,0,1):0;
+  var revealE=reveal*reveal*(3-2*reveal);
   var desired=new THREE.Vector3(
-    clamp(tx+offX,-9.2,9.2),clamp(ty+offY,.35,10.2),clamp(tz+offZ,.2,8.6));
+    clamp(tx+offX-revealE*2.6,-10.8,10.8),
+    clamp(ty+offY+revealE*1.7,.35,10.4),
+    clamp(tz+offZ+revealE*4.6,.2,11.5));
   var camK=dt?1-Math.exp(-dt*(suckE>.4?3.2:4.6)):1;
   camPos.lerp(desired,camK);
   camera3.position.copy(camPos);
@@ -4828,10 +5222,15 @@ function render3D(dt){
     tx+P.face*(.3-suckE*.2),ty-.05,tz-.22+suckE*.1);
   if(bitePt&&suckE>.25){
     lookTarget.x=lookTarget.x+(biteX-lookTarget.x)*suckE*.72;
-    lookTarget.y=lookTarget.y+(2.06-lookTarget.y)*suckE*.72;
+    lookTarget.y=lookTarget.y+(2.02-lookTarget.y)*suckE*.72;
     lookTarget.z=lookTarget.z+(.64-lookTarget.z)*suckE*.72;
   }
-  camLook.lerp(lookTarget,dt?1-Math.exp(-dt*6):1);
+  if(revealE>0){
+    lookTarget.x+=(4.4-lookTarget.x)*revealE*.75;
+    lookTarget.y+=(2.0-lookTarget.y)*revealE*.75;
+    lookTarget.z+=(-.8-lookTarget.z)*revealE*.75;
+  }
+  camLook.lerp(lookTarget,dt?1-Math.exp(-dt*(revealE>0?2.2:6)):1);
   camera3.lookAt(camLook);
   camera3.rotation.z+=(reducedMotion?0:Math.sin(t3*1.9)*.004*(1+suckE*2));
   var baseFov=aspect<.7?71:(aspect<1?66:(aspect<1.4?60:55));
@@ -4843,15 +5242,15 @@ function render3D(dt){
   /* značka cieľa na okraji obrazovky: ruka, resp. miska s plným bruškom */
   var tm=$('targetMark');
   if(tm){
-    var toBowl=P.blood>=requiredBlood;
-    var tp=new THREE.Vector3(toBowl?-5.69:4.15,toBowl?1.36:2.05,toBowl?.5:.64);
+    var toWindow=levelStage>=4;
+    var tp=new THREE.Vector3(toWindow?-7.6:4.1,toWindow?6.2:2.02,toWindow?-5.2:.64);
     var distM=tp.distanceTo(mosq.position)*.25;
     tp.project(camera3);
     var onScreen=Math.abs(tp.x)<.82&&Math.abs(tp.y)<.78&&tp.z<1;
     if(mode!=='adult'||P.sucking||suckE>.4||onScreen){tm.hidden=true}
     else{
       tm.hidden=false;
-      $('targetIcon').innerHTML=icon(toBowl?'bubble':'drop','fill');
+      $('targetIcon').innerHTML=icon(toWindow?'moon':'drop','fill');
       var mx=clamp((tp.x*.5+.5)*100,7,88),my=clamp((-tp.y*.5+.5)*100,16,76);
       tm.style.left=mx+'%';tm.style.top=my+'%';
       tm.style.opacity=distM<.35?0:.92;
@@ -4951,7 +5350,8 @@ spawnAlgae();spawnFlowers();setStage('larva');
 mode='boot';scene='pond';currentLevel=1;
 overlay.hidden=true;$('menuScreen').hidden=true;$('loadingScreen').hidden=false;
 setObjective('SIX STYLETS','A Mosquito Life Simulator');
-applyLang();syncSoundUI();updateHUD();
+loadPersisted();
+applyLang();syncSoundUI();syncSettingsUI();updateHUD();
 var loadPct=0;
 var loadTips={
  sk:['<b>Biológia</b> &nbsp;Krv cicajú len samičky. Bielkoviny z krvi potrebujú na tvorbu vajíčok.',
@@ -4974,7 +5374,7 @@ var loadTimer=setInterval(function(){
     $('loadLabel').textContent=L('ready');
     setTimeout(function(){
       mode='menu';
-      showMainMenu('langPanel');
+      showMainMenu(langChosen?null:'langPanel');
       updateHUD();
     },260);
   }
