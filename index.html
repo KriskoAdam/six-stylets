@@ -377,6 +377,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .langCard{text-align:left;cursor:pointer;color:#fff;background:linear-gradient(135deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
   border:1px solid var(--line);padding:24px;transition:.16s}
 .langCard:hover{border-color:var(--red);transform:translateY(-3px);background:linear-gradient(135deg,rgba(232,38,61,.32),rgba(255,255,255,.04))}
+.langCard.on{border-color:var(--gold);background:linear-gradient(135deg,rgba(255,194,51,.28),rgba(232,38,61,.18));
+  box-shadow:inset 0 0 0 1px var(--gold),0 14px 34px rgba(0,0,0,.4)}
 .langCard .code{font-family:"Barlow Condensed",sans-serif;font-size:58px;font-weight:800;line-height:.9}
 .langCard .name{font-family:"Barlow Condensed",sans-serif;font-size:27px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
 .langCard small{color:#a9c2cc;font-weight:700}
@@ -1267,7 +1269,8 @@ var MAX_PLAYABLE=3;
 var save={v:1,unlocked:1,completed:[],checkpoint:null,score:0,best:0,deaths:0,
   bites:0,dodges:0,finished:false,parentsFireflies:false};
 var sessionCheckpoint=null,isReplay=false,levelStage=0,deathsThisLevel=0,
-    levelStartTime=0,assistLevel=0,pendingCineEnd=null,langChosen=false;
+    levelStartTime=0,assistLevel=0,pendingCineEnd=null,langChosen=false,
+    introSeen=false,introSeenThisSession=false;
 var escapeState='none',escapeT=0,escapeDir={x:-1,y:-1},escapeFromFeeding=false,
     dashQueuedUntil=0,dashBufferDir=null,roomRevealT=0;
 var firefly={state:'idle',charge:0,t:0,points:null,targets:null,mat:null,shown:false};
@@ -1311,6 +1314,8 @@ function loadPersisted(){
   }
   var lg=storeGet('six-stylets-lang-v1');
   if(lg&&(lg.lang==='sk'||lg.lang==='en')){lang=lg.lang;langChosen=true}
+  var iv=storeGet('six-stylets-intro-v1');
+  introSeen=!!(iv&&iv.seen);
 }
 function hasProgress(){
   return save.finished||save.completed.length>0||save.unlocked>1||!!save.checkpoint;
@@ -1528,6 +1533,12 @@ function applyLang(){
   for(var j=0;j<st.length;j++)st[j].textContent=stages[j];
   $('langSkBtn').classList.toggle('on',lang==='sk');
   $('langEnBtn').classList.toggle('on',lang==='en');
+  /* uložený jazyk je na úvodnej obrazovke len predvybraný –
+     výber jazyka ani príbeh sa kvôli nemu nepreskakujú */
+  $('chooseSk').classList.toggle('on',langChosen&&lang==='sk');
+  $('chooseEn').classList.toggle('on',langChosen&&lang==='en');
+  $('chooseSk').setAttribute('aria-pressed',langChosen&&lang==='sk'?'true':'false');
+  $('chooseEn').setAttribute('aria-pressed',langChosen&&lang==='en'?'true':'false');
   $('setLangSk').classList.toggle('on',lang==='sk');
   $('setLangEn').classList.toggle('on',lang==='en');
   $('loadLabel').textContent=L('loading');
@@ -2608,7 +2619,7 @@ function scheduleCine(){
   scheduleCineAfter(hasVoice?8600:5200);
 }
 function startCinematic(onEnd){
-  hideMenu();overlay.hidden=true;
+  hideMenu();overlay.hidden=true;$('loadingScreen').hidden=true;
   pendingCineEnd=typeof onEnd==='function'?onEnd:null;
   $('cineScreen').hidden=false;
   cineIndex=0;renderCine();
@@ -2616,6 +2627,9 @@ function startCinematic(onEnd){
 function endCinematic(){
   cineToken++;
   stopCineTimer();stopCineVoice();
+  /* príznak až na konci / po Preskočiť, nie pri štarte intra */
+  introSeen=true;introSeenThisSession=true;
+  storeSet('six-stylets-intro-v1',{seen:true});
   $('cineScreen').hidden=true;
   var cb=pendingCineEnd;pendingCineEnd=null;
   if(cb){cb();return}
@@ -2664,19 +2678,31 @@ $('storyBtn').addEventListener('click',function(){
 });
 
 /* ---------- menu, jazyk a nastavenia ---------- */
-$('chooseSk').addEventListener('click',function(){setLang('sk');showMainMenu()});
-$('chooseEn').addEventListener('click',function(){setLang('en');showMainMenu()});
+function chooseLanguage(l){
+  setLang(l);
+  initAudio(); /* ťuknutie = user gesture, dabing môže hrať */
+  /* tok ako vtedy: jazyk -> príbeh -> menu; uložený jazyk ani
+     videné intro tento tok nepreskakujú, Preskočiť zostáva */
+  startCinematic(function(){showMainMenu()});
+}
+$('chooseSk').addEventListener('click',function(){chooseLanguage('sk')});
+$('chooseEn').addEventListener('click',function(){chooseLanguage('en')});
 $('langSkBtn').addEventListener('click',function(){setLang('sk')});
 $('langEnBtn').addEventListener('click',function(){setLang('en')});
 $('setLangSk').addEventListener('click',function(){setLang('sk')});
 $('setLangEn').addEventListener('click',function(){setLang('en')});
 function beginNewGame(){
+  var hadProgress=hasProgress(); /* pred resetom save */
   save={v:1,unlocked:1,completed:[],checkpoint:null,score:0,best:save.best||0,
     deaths:0,bites:0,dodges:0,finished:false,parentsFireflies:save.parentsFireflies};
   sessionCheckpoint=null;isReplay=false;score=0;bites=0;dodges=0;eggsTotal=0;
   deathsThisLevel=0;assistLevel=0;levelStartTime=performance.now();
   persistSave();buildLevelCards();updateContinue();
-  initAudio();startCinematic(function(){startLevel(1)});
+  initAudio();
+  /* intro práve bežalo po výbere jazyka – Nová hra ho hneď
+     neopakuje; pri prepísaní postupu patrí príbeh od začiatku */
+  if(introSeenThisSession&&!hadProgress)startLevel(1);
+  else startCinematic(function(){startLevel(1)});
 }
 $('newGameBtn').addEventListener('click',function(){
   initAudio();if(audio&&audio.state==='suspended')audio.resume();
@@ -5394,7 +5420,9 @@ var loadTimer=setInterval(function(){
     $('loadLabel').textContent=L('ready');
     setTimeout(function(){
       mode='menu';
-      showMainMenu(langChosen?null:'langPanel');
+      /* vždy najprv výber jazyka; uložený jazyk je len
+         predvybraný a nesmie preskočiť jazyk ani príbeh */
+      showMainMenu('langPanel');
       updateHUD();
     },260);
   }
